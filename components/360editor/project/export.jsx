@@ -370,11 +370,17 @@ html,body{height:100%;overflow:hidden;font-family:'Poppins',-apple-system,sans-s
 #legend span{display:flex;align-items:center;gap:6px;white-space:nowrap;}
 #legend i{width:11px;height:11px;border-radius:3px;display:inline-block;}
 #legend b{font-weight:600;}
-#strip{position:fixed;left:20px;right:20px;bottom:16px;z-index:20000;height:60px;border-radius:14px;display:flex;align-items:center;gap:6px;padding:0 14px;overflow-x:auto;scrollbar-width:thin;}
+#strip{position:fixed;left:20px;right:20px;bottom:16px;z-index:20000;height:60px;border-radius:14px;display:flex;align-items:center;gap:6px;padding:0 14px;overflow-x:auto;scrollbar-width:thin;transition:height .25s ease,padding .25s ease,opacity .2s ease;}
+#strip.collapsed{height:0;padding:0;opacity:0;overflow:hidden;pointer-events:none;}
 .pl{flex-shrink:0;min-width:44px;height:42px;padding:0 8px;border:none;border-radius:8px;background:transparent;font:inherit;font-size:15px;font-weight:700;color:#1a1a18;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;transition:background .15s ease,opacity .2s ease;}
 .pl:hover,.pl.active{background:#ecebe4;}
 .pl i{width:24px;height:3px;border-radius:2px;display:block;}
 .pl.dim{opacity:.28;}
+/* Hidden outside the phone breakpoint -- the plot strip isn't collapsible
+   on desktop/tablet, only on phone where it eats a lot of vertical space. */
+#stripToggle{display:none;position:fixed;right:20px;bottom:88px;z-index:20000;width:34px;height:34px;border-radius:50%;border:none;align-items:center;justify-content:center;cursor:pointer;background:#14141a;color:#fff;box-shadow:0 3px 14px rgba(0,0,0,.35);}
+#stripToggle svg{transition:transform .2s ease;}
+#stripToggle.open svg{transform:rotate(180deg);}
 .tb.on,.tb.on:hover{background:var(--brand);color:#fff;}
 .fp-title,.np-title{font-size:17px;font-weight:600;color:#14241d;}
 #ddFilter{position:fixed;top:66px;right:20px;z-index:20002;width:min(340px,calc(100vw - 40px));max-height:calc(100vh - 82px);min-width:0;padding:18px;border-radius:14px;background:#fbfaf6;}
@@ -402,7 +408,7 @@ html,body{height:100%;overflow:hidden;font-family:'Poppins',-apple-system,sans-s
 .np-route:hover{background:#e6e5dd;}
 .np-desc{font-size:12.5px;line-height:1.45;color:#5f5f55;margin-top:3px;}
 .np-meta{font-size:11.5px;color:#7a7a6e;margin-top:6px;}
-@media(max-width:900px){.tb .tbt{display:none;}.tb{padding:0 12px;height:38px;}#brandName{font-size:14px;}#brandSub{font-size:10px;}.rb{width:40px;height:40px;}#legend{font-size:12px;gap:10px;bottom:78px;}#strip{height:52px;}
+@media(max-width:900px){.tb .tbt{display:none;}.tb{padding:0 12px;height:38px;}#brandName{font-size:14px;}#brandSub{font-size:10px;}.rb{width:40px;height:40px;}#legend{font-size:12px;gap:10px;bottom:78px;}
 /* Phone fixes, part 1 (overlap): zone badges are the same fixed 34px circle
    at any viewport width, so a dense plot layout that merely looks tight on
    desktop visibly overlaps on a phone's narrower CSS-pixel budget. Shrinking
@@ -436,6 +442,16 @@ html,body{height:100%;overflow:hidden;font-family:'Poppins',-apple-system,sans-s
 .tb.chip.accent:hover{background:#ffc61a;}
 .rb{border-radius:50%;background:#14141a;color:#fff;box-shadow:0 3px 14px rgba(0,0,0,.35);}
 .rb:hover{background:#1f1f26;}
+/* Phone fixes, part 4 (plot strip): the "01 02 03…" strip was sized for
+   desktop (60px tall, 44px-wide pills) and ate a lot of a phone's vertical
+   space regardless. Shrunk here, plus #stripToggle (hidden by default,
+   see base rules) becomes visible only at this breakpoint so the strip is
+   collapsible on phone without adding a collapse control desktop never
+   needed. */
+#strip{height:40px;padding:0 10px;gap:4px;border-radius:10px;}
+.pl{min-width:28px;height:30px;padding:0 4px;font-size:10px;gap:2px;}
+.pl i{width:14px;height:2px;}
+#stripToggle{display:flex;bottom:78px;}
 }
 </style>
 </head>
@@ -466,6 +482,7 @@ ${logoHtml}
   <button class="rb" id="rbFs" type="button" title="Fullscreen" aria-label="Fullscreen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
 </div>
 <div id="legend" class="chip"></div>
+<button id="stripToggle" type="button" aria-label="Collapse plot list" title="Collapse plot list"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
 <div id="strip" class="chip"></div>
 <div id="sceneSidebar" class="hidden"></div>
 <script type="importmap">
@@ -1190,6 +1207,7 @@ function _renderChrome(id){
     strip.appendChild(btn);
   });
   _show('strip',plots.length>0);
+  _show('stripToggle',plots.length>0);
   var maxSize=0;plots.forEach(function(z){if(z.sizeNum>maxSize)maxSize=z.sizeNum;});
   if(_minSize>maxSize)_minSize=0;
   var fd=document.getElementById('ddFilter');fd.innerHTML='';
@@ -1251,6 +1269,12 @@ document.getElementById('rbTop').addEventListener('click',topView);
 document.getElementById('rbLook').addEventListener('click',lookAround);
 document.getElementById('rbFs').addEventListener('click',toggleFS);
 document.getElementById('rbScenes').addEventListener('click',toggleSceneSidebar);
+document.getElementById('stripToggle').addEventListener('click',function(){
+  var collapsed=!document.getElementById('strip').classList.contains('collapsed');
+  document.getElementById('strip').classList.toggle('collapsed',collapsed);
+  this.classList.toggle('open',collapsed);
+  this.title=collapsed?'Show plot list':'Collapse plot list';
+});
 _show('rbScenes',SM.length>1);
 // Motion control only on touch devices (phones/tablets have the sensors).
 _show('rbMotion',('ontouchstart' in window)||navigator.maxTouchPoints>0);
