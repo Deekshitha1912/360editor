@@ -403,23 +403,39 @@ html,body{height:100%;overflow:hidden;font-family:'Poppins',-apple-system,sans-s
 .np-desc{font-size:12.5px;line-height:1.45;color:#5f5f55;margin-top:3px;}
 .np-meta{font-size:11.5px;color:#7a7a6e;margin-top:6px;}
 @media(max-width:900px){.tb .tbt{display:none;}.tb{padding:0 12px;height:38px;}#brandName{font-size:14px;}#brandSub{font-size:10px;}.rb{width:40px;height:40px;}#legend{font-size:12px;gap:10px;bottom:78px;}#strip{height:52px;}
-/* Phone fixes: the scene-thumbnail rail was a fixed-width column vertically
-   centred over the viewer -- on a narrow screen that put it squarely on top
-   of the site-plan's zone badges instead of beside them. Re-dock it as a
-   horizontal, scrollable strip under the brand/topbar instead, with smaller
-   thumbnails. Zone badges also shrink here: they're the same fixed 34px
-   circle at any viewport width, so a dense plot layout that merely looks
-   tight on desktop visibly overlaps on a phone's narrower CSS-pixel budget.
-   _zoneFitsLabel's show/hide threshold is untouched -- only the rendered
-   size of an already-shown badge changes, so this doesn't alter which zoom
-   level a badge first appears at, just how much room it takes once it does. */
-#sceneSidebar{top:70px;left:12px;right:12px;bottom:auto;transform:none;flex-direction:row;max-height:none;overflow-x:auto;overflow-y:hidden;padding:6px 8px;}
-#sceneSidebar.hidden{transform:translateY(-10px);}
-.ss-item{width:56px;flex:0 0 auto;}
-.ss-item img{width:56px;height:35px;}
-.ss-item span{font-size:8px;margin-top:2px;}
+/* Phone fixes, part 1 (overlap): zone badges are the same fixed 34px circle
+   at any viewport width, so a dense plot layout that merely looks tight on
+   desktop visibly overlaps on a phone's narrower CSS-pixel budget. Shrinking
+   the badge doesn't touch _zoneFitsLabel's show/hide threshold -- only the
+   rendered size of an already-shown badge changes, not which zoom level it
+   first appears at. */
 .zone-label{width:24px;height:24px;font-size:10px;border-width:2px;}
 .zone-label.zl-long{min-width:24px;padding:0 5px;font-size:9px;}
+/* Phone fixes, part 2 (scene switcher): #rbScenes was already icon-only and
+   already toggled #sceneSidebar's visibility -- the problem was never the
+   icon, it was that the PANEL, once opened, was a column fixed dead-centre
+   over the viewer (top:50%;left:24px in the base rules above), landing right
+   on top of the site plan. On phone it now opens as a compact list anchored
+   beside the rail button that triggered it -- same toggle, same markup,
+   just repositioned and restyled as a proper dropdown (opaque panel, dark
+   text) instead of a strip meant to float over imagery. */
+#sceneSidebar{top:50%;left:auto;right:72px;bottom:auto;transform:translateY(-50%);flex-direction:column;width:148px;max-width:calc(100vw - 100px);max-height:56vh;padding:8px;}
+#sceneSidebar.hidden{transform:translateY(-50%) translateX(10px);}
+.ss-item{width:100%;}
+.ss-item img{width:100%;height:auto;aspect-ratio:16/10;}
+.ss-item span{color:#1a1a18;text-shadow:none;}
+/* Phone fixes, part 3 (icon styling): flat dark circular icon buttons
+   instead of the light frosted-glass chips, for the top-bar and rail
+   controls specifically -- not the brand badge, legend, or zone/scene
+   strips, which keep their current look. Desktop/tablet (above 900px) is
+   untouched; this is scoped to the same breakpoint as the rest of this
+   block. */
+.tb.chip{width:40px;height:40px;padding:0;border-radius:50%;justify-content:center;background:#14141a;color:#fff;box-shadow:0 3px 14px rgba(0,0,0,.35);}
+.tb.chip:hover{background:#1f1f26;}
+.tb.chip.accent{background:var(--accent);color:#1a1a18;}
+.tb.chip.accent:hover{background:#ffc61a;}
+.rb{border-radius:50%;background:#14141a;color:#fff;box-shadow:0 3px 14px rgba(0,0,0,.35);}
+.rb:hover{background:#1f1f26;}
 }
 </style>
 </head>
