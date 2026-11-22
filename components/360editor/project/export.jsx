@@ -402,7 +402,25 @@ html,body{height:100%;overflow:hidden;font-family:'Poppins',-apple-system,sans-s
 .np-route:hover{background:#e6e5dd;}
 .np-desc{font-size:12.5px;line-height:1.45;color:#5f5f55;margin-top:3px;}
 .np-meta{font-size:11.5px;color:#7a7a6e;margin-top:6px;}
-@media(max-width:900px){.tb .tbt{display:none;}.tb{padding:0 12px;height:38px;}#brandName{font-size:14px;}#brandSub{font-size:10px;}.rb{width:40px;height:40px;}#legend{font-size:12px;gap:10px;bottom:78px;}#strip{height:52px;}}
+@media(max-width:900px){.tb .tbt{display:none;}.tb{padding:0 12px;height:38px;}#brandName{font-size:14px;}#brandSub{font-size:10px;}.rb{width:40px;height:40px;}#legend{font-size:12px;gap:10px;bottom:78px;}#strip{height:52px;}
+/* Phone fixes: the scene-thumbnail rail was a fixed-width column vertically
+   centred over the viewer -- on a narrow screen that put it squarely on top
+   of the site-plan's zone badges instead of beside them. Re-dock it as a
+   horizontal, scrollable strip under the brand/topbar instead, with smaller
+   thumbnails. Zone badges also shrink here: they're the same fixed 34px
+   circle at any viewport width, so a dense plot layout that merely looks
+   tight on desktop visibly overlaps on a phone's narrower CSS-pixel budget.
+   _zoneFitsLabel's show/hide threshold is untouched -- only the rendered
+   size of an already-shown badge changes, so this doesn't alter which zoom
+   level a badge first appears at, just how much room it takes once it does. */
+#sceneSidebar{top:70px;left:12px;right:12px;bottom:auto;transform:none;flex-direction:row;max-height:none;overflow-x:auto;overflow-y:hidden;padding:6px 8px;}
+#sceneSidebar.hidden{transform:translateY(-10px);}
+.ss-item{width:56px;flex:0 0 auto;}
+.ss-item img{width:56px;height:35px;}
+.ss-item span{font-size:8px;margin-top:2px;}
+.zone-label{width:24px;height:24px;font-size:10px;border-width:2px;}
+.zone-label.zl-long{min-width:24px;padding:0 5px;font-size:9px;}
+}
 </style>
 </head>
 <body>
