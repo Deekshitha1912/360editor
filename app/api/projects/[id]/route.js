@@ -19,7 +19,7 @@ export async function GET(_req, { params }) {
                 .single(),
             supabase
                 .from('scenes')
-                .select('id, project_id, name, storage_path, url, initial_yaw, initial_pitch, initial_hfov, top_yaw, top_pitch, top_hfov, created_at')
+                .select('id, project_id, name, storage_path, url, initial_yaw, initial_pitch, initial_hfov, top_yaw, top_pitch, top_hfov, lat, lng, created_at')
                 .eq('project_id', id)
                 .order('created_at'),
             supabase.from('hotspots')

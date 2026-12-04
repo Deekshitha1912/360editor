@@ -41,6 +41,17 @@ export default function ScenePanel({ projectId, scenes, onScenesChange, onSelect
     // keystroke — only committed (see renameScene) on blur/Enter.
     const [renamingId, setRenamingId] = useState(null)
     const [renameValue, setRenameValue] = useState('')
+    // Scene location (lat/lng) — same inline-edit shape as renaming above,
+    // just a pair of fields instead of one. This is step one of publishing a
+    // tour to Google's Street View Publish API (which needs each photo's
+    // real-world position): a plain "type the coordinates in" field, not a
+    // map-pin picker yet. Kept as separate string state (not written
+    // straight into `scenes`) for the same reason renameValue is — typing a
+    // digit shouldn't PATCH, only Save should.
+    const [locatingId, setLocatingId] = useState(null)
+    const [locLat, setLocLat] = useState('')
+    const [locLng, setLocLng] = useState('')
+    const [locError, setLocError] = useState('')
 
     // Mirrors `scenes` for reads inside async upload completions, but ALSO
     // gets written to synchronously the instant a scene is created (before
@@ -189,6 +200,40 @@ export default function ScenePanel({ projectId, scenes, onScenesChange, onSelect
         }
     }
 
+    // Empty field clears that coordinate (sent as '' -> the route coerces it
+    // to null); a non-empty field must parse as a plain number or we stop
+    // before the round trip rather than send NaN. Both fields can be saved
+    // independently of each other — half a location (lat set, lng cleared)
+    // is a valid, if unusual, intermediate state while someone's typing.
+    async function saveLocation(scene) {
+        setLocError('')
+        const parse = v => {
+            const t = v.trim()
+            if (!t) return { ok: true, value: '' }
+            const n = Number(t)
+            return Number.isFinite(n) ? { ok: true, value: n } : { ok: false }
+        }
+        const lat = parse(locLat), lng = parse(locLng)
+        if (!lat.ok || !lng.ok) { setLocError('Enter plain numbers, e.g. 12.9716 and 77.5946.'); return }
+
+        setLocatingId(null)
+        const patch = { lat: lat.value, lng: lng.value }
+        const next = { ...scene, lat: lat.value === '' ? null : lat.value, lng: lng.value === '' ? null : lng.value }
+        onScenesChange(scenes.map(s => s.id === scene.id ? next : s))
+        try {
+            const res = await fetch(`/api/scenes/${scene.id}`, {
+                method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(patch),
+            })
+            const data = await res.json().catch(() => ({}))
+            if (!res.ok) throw new Error(data?.error || 'Could not save the location.')
+            onScenesChange(scenesRef.current.map(s => s.id === scene.id ? data.scene : s))
+        } catch (e) {
+            setError(e.message || 'Could not save the location.')
+            onScenesChange(scenesRef.current.map(s => s.id === scene.id ? scene : s)) // revert
+        }
+    }
+
     async function deleteScene(scene) {
         setError('')
         try {
@@ -325,6 +370,62 @@ export default function ScenePanel({ projectId, scenes, onScenesChange, onSelect
                         >
                             <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><path d="M18 6L6 18M6 6l12 12"/></svg>
                         </button>
+                        {/* Scene location (lat/lng) — a plain coordinates button, not a
+                            map picker yet (see the saveLocation comment). Filled pin +
+                            green dot once a scene has a location set, so which scenes
+                            are ready for a future Street View publish is visible at a
+                            glance without opening each one. Sits opposite the rename
+                            pencil (also top-left) at a lower offset so neither overlaps;
+                            only shown on hover, same as rename/delete, except once a
+                            location IS set (scene.lat != null), where it stays visible
+                            so that state isn't hover-only-discoverable. */}
+                        <button
+                            onClick={e => {
+                                e.stopPropagation()
+                                setLocError('')
+                                setLocatingId(scene.id)
+                                setLocLat(scene.lat != null ? String(scene.lat) : '')
+                                setLocLng(scene.lng != null ? String(scene.lng) : '')
+                            }}
+                            title={scene.lat != null ? `Location: ${scene.lat}, ${scene.lng}` : 'Set location (lat/lng)'}
+                            className={`absolute top-[26px] left-1.5 w-5 h-5 bg-white/80 rounded flex items-center justify-center transition-all ${
+                                scene.lat != null ? 'text-editor-primary opacity-100' : 'text-editor-ink-muted opacity-0 group-hover:opacity-100 hover:text-editor-primary hover:bg-editor-primary/10'
+                            }`}
+                        >
+                            <svg width="9" height="9" viewBox="0 0 24 24" fill={scene.lat != null ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.5"><path d="M12 21s-7-6.1-7-11.5a7 7 0 0 1 14 0C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5" fill={scene.lat != null ? '#fff' : 'none'}/></svg>
+                        </button>
+                        {locatingId === scene.id && (
+                            <div
+                                onClick={e => e.stopPropagation()}
+                                onDoubleClick={e => e.stopPropagation()}
+                                onMouseDown={e => e.stopPropagation()}
+                                className="absolute inset-0 z-10 bg-black/75 flex flex-col items-center justify-center gap-1 p-2"
+                            >
+                                <input
+                                    autoFocus
+                                    type="text"
+                                    inputMode="decimal"
+                                    placeholder="Latitude"
+                                    value={locLat}
+                                    onChange={e => setLocLat(e.target.value)}
+                                    className="w-[90%] bg-white/15 text-[10px] text-white placeholder:text-white/50 rounded px-1.5 py-1 outline-none ring-1 ring-white/40 focus:ring-editor-primary"
+                                />
+                                <input
+                                    type="text"
+                                    inputMode="decimal"
+                                    placeholder="Longitude"
+                                    value={locLng}
+                                    onChange={e => setLocLng(e.target.value)}
+                                    onKeyDown={e => { if (e.key === 'Enter') saveLocation(scene); else if (e.key === 'Escape') setLocatingId(null) }}
+                                    className="w-[90%] bg-white/15 text-[10px] text-white placeholder:text-white/50 rounded px-1.5 py-1 outline-none ring-1 ring-white/40 focus:ring-editor-primary"
+                                />
+                                {locError && <p className="text-red-400 text-[9px] text-center px-1">{locError}</p>}
+                                <div className="flex gap-1 w-[90%]">
+                                    <button onClick={() => setLocatingId(null)} className="flex-1 h-5 text-[9px] rounded bg-white/15 text-white hover:bg-white/25 transition-colors">Cancel</button>
+                                    <button onClick={() => saveLocation(scene)} className="flex-1 h-5 text-[9px] font-semibold rounded bg-editor-primary text-white hover:bg-editor-primary-hover transition-colors">Save</button>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 ))}
             </div>
