@@ -38,6 +38,11 @@ export default function DashboardClient({ user, projects: initialProjects, credi
     const [projectName, setProjectName] = useState('')
     const [creating, setCreating] = useState(false)
     const [error, setError] = useState('')
+    // Google Street View connection — step toward publishing tours there.
+    // null = still loading; { connected: false }; { connected: true, email }.
+    const [googleConn, setGoogleConn] = useState(null)
+    const [googleBanner, setGoogleBanner] = useState('') // one-line result after the OAuth redirect lands back here
+    const [disconnecting, setDisconnecting] = useState(false)
 
     // Profile comes from the API now, not the page.
     useEffect(() => {
@@ -48,6 +53,45 @@ export default function DashboardClient({ user, projects: initialProjects, credi
             .catch(() => {})
         return () => { alive = false }
     }, [])
+
+    function loadGoogleStatus() {
+        fetch('/api/integrations/google/status')
+            .then(r => (r.ok ? r.json() : { connected: false }))
+            .then(d => setGoogleConn(d))
+            .catch(() => setGoogleConn({ connected: false }))
+    }
+
+    // Plain window.location read (not useSearchParams) deliberately — this
+    // only needs to run once on mount, after the OAuth callback redirect
+    // lands back on /360editor?google=..., and avoids forcing this whole
+    // client component inside a <Suspense> boundary just for one param read.
+    useEffect(() => {
+        loadGoogleStatus()
+        const params = new URLSearchParams(window.location.search)
+        const result = params.get('google')
+        if (result) {
+            setGoogleBanner(
+                result === 'connected' ? 'Google account connected.'
+                : result === 'error' ? `Couldn't connect your Google account (${params.get('reason') || 'unknown error'}).`
+                : ''
+            )
+            const url = new URL(window.location.href)
+            url.searchParams.delete('google')
+            url.searchParams.delete('reason')
+            router.replace(url.pathname + url.search, { scroll: false })
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
+
+    async function disconnectGoogle() {
+        setDisconnecting(true)
+        try {
+            await fetch('/api/integrations/google/disconnect', { method: 'DELETE' })
+        } finally {
+            setDisconnecting(false)
+            loadGoogleStatus()
+        }
+    }
 
     async function handleLogout() {
         await fetch('/api/logout', { method: 'POST' })
@@ -166,6 +210,31 @@ export default function DashboardClient({ user, projects: initialProjects, credi
                                     <p className="text-[11px] text-[#6b6b60] truncate">{email}</p>
                                 </div>
                                 <DropdownMenuSeparator className="bg-[#E2E2DA]" />
+                                <div className="px-3 py-2">
+                                    <p className="text-[10px] font-semibold uppercase tracking-wider text-[#9a9a90] mb-1">Google / Street View</p>
+                                    {googleConn === null ? (
+                                        <p className="text-[11px] text-[#9a9a90]">Checking…</p>
+                                    ) : googleConn.connected ? (
+                                        <div>
+                                            <p className="text-[11px] text-[#1a1a18] truncate mb-1">Connected as {googleConn.email}</p>
+                                            <button
+                                                onClick={disconnectGoogle}
+                                                disabled={disconnecting}
+                                                className="text-[11px] font-semibold text-red-600 hover:underline disabled:opacity-50"
+                                            >
+                                                {disconnecting ? 'Disconnecting…' : 'Disconnect'}
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <button
+                                            onClick={() => { window.location.href = '/api/integrations/google/connect' }}
+                                            className="text-[11px] font-semibold text-[#3730a3] hover:underline"
+                                        >
+                                            Connect Google account
+                                        </button>
+                                    )}
+                                </div>
+                                <DropdownMenuSeparator className="bg-[#E2E2DA]" />
                                 <DropdownMenuItem
                                     onClick={handleLogout}
                                     className="text-red-600 focus:text-red-600 focus:bg-red-50 cursor-pointer text-[13px]"
@@ -177,6 +246,12 @@ export default function DashboardClient({ user, projects: initialProjects, credi
                     </div>
                 </div>
             </nav>
+
+            {googleBanner && (
+                <div className="bg-[#eef2ff] border-b border-[#c7d2fe] text-[#3730a3] text-sm text-center py-2 px-4">
+                    {googleBanner}
+                </div>
+            )}
 
             {/* WELCOME BANNER */}
             <div className="relative overflow-hidden bg-[#0d0c14] grain border-b border-[#E2E2DA]">

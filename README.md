@@ -73,9 +73,16 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable-anon-key>
 
 # Private — SERVER ONLY, bypasses RLS. Never expose to the browser.
 SUPABASE_SERVICE_ROLE_KEY=<service-role-key>
+
+# Private — SERVER ONLY. Google OAuth client for "Connect Google account"
+# (Street View publishing). Create a Web application OAuth client in Google
+# Cloud Console with redirect URI {site origin}/api/integrations/google/callback,
+# and enable the Street View Publish API on the same project.
+GOOGLE_OAUTH_CLIENT_ID=<google-oauth-client-id>
+GOOGLE_OAUTH_CLIENT_SECRET=<google-oauth-client-secret>
 ```
 
-> On Vercel, add all three under **Settings → Environment Variables** for every environment (Production, Preview, Development), then redeploy **without build cache** — the publishable values are baked into the Edge proxy at build time.
+> On Vercel, add all variables under **Settings → Environment Variables** for every environment (Production, Preview, Development), then redeploy **without build cache** — the publishable values are baked into the Edge proxy at build time.
 
 ---
 
@@ -121,8 +128,13 @@ SUPABASE_SERVICE_ROLE_KEY=<service-role-key>
 │       ├── scenes/upload-url/route.js   # POST → returns a signed upload URL (bypasses body limit)
 │       ├── hotspots/route.js            # POST create hotspot
 │       │   hotspots/[id]/route.js       # PATCH / DELETE hotspot
-│       └── polygons/route.js            # POST create polygon zone
-│           polygons/[id]/route.js       # PATCH (status/label/detail) / DELETE zone
+│       ├── polygons/route.js            # POST create polygon zone
+│       │   polygons/[id]/route.js       # PATCH (status/label/detail) / DELETE zone
+│       └── integrations/google/         # Street View "Connect Google account" OAuth flow
+│           ├── connect/route.js         # GET → redirects to Google's consent screen
+│           ├── callback/route.js        # GET → exchanges code for tokens, upserts google_connections
+│           ├── status/route.js         # GET → { connected, email? } for the dashboard menu
+│           └── disconnect/route.js      # DELETE → revokes token with Google, deletes the row
 │
 ├── components/
 │   ├── 360editor/
@@ -146,6 +158,8 @@ SUPABASE_SERVICE_ROLE_KEY=<service-role-key>
 │   ├── supabase-middleware.js   # Edge/proxy client used by proxy.js
 │   ├── overlays.js              # Validate/normalize logos + cover-ups (projects.overlays/coverups)
 │   ├── polygons.js              # Validate/normalize polygon zones; colorForStatus(), centroidOf()
+│   ├── site-origin.js           # siteOrigin(req) — site URL, from NEXT_PUBLIC_SITE_URL or the request
+│   ├── google-oauth.js          # Google OAuth helpers for the Street View "connect" flow (buildAuthUrl, exchangeCodeForTokens, fetchGoogleEmail)
 │   └── utils.js                 # cn() = clsx + tailwind-merge
 │
 ├── hooks/
@@ -266,6 +280,7 @@ Postgres tables in Supabase (RLS on, keyed to `auth.users`):
 | `id`, `project_id`, `name` | |
 | `storage_path`, `url` | file in the `scenes` bucket |
 | `initial_yaw`, `initial_pitch`, `initial_hfov` | opening camera angle |
+| `lat`, `lng` (double precision, nullable) | added in `db/031_add_scene_location.sql` — real-world GPS of this panorama, for Street View publishing; range-checked (-90..90 / -180..180) |
 | `created_at` | ordering |
 
 **`hotspots`**
@@ -287,6 +302,17 @@ Postgres tables in Supabase (RLS on, keyed to `auth.users`):
 | `created_at`, `updated_at` | |
 
 Own table rather than a `projects`-level JSON array (unlike logos/cover-ups) because status is expected to be toggled independently and often — a `PATCH /api/polygons/[id]` row update fits that far better than resaving a whole array on every status flip. Cascades on delete from both `scenes` and `projects` — stricter than `hotspots` (see "Known cleanup items"). **No migration runner exists in this repo** — apply `db/001_create_polygons.sql` (and any future numbered file in `db/`) by hand against Supabase, dev before production.
+
+**`google_connections`** — added in `db/032_add_google_connections.sql`, step toward Street View publishing
+| column | notes |
+|---|---|
+| `user_id` (uuid, PK) | FK → `auth.users`, `on delete cascade` — one Google account connected per 360editor user |
+| `google_email` | which Google account is connected, shown in the dashboard's avatar menu |
+| `access_token`, `refresh_token` | stored **plaintext** — a known trade-off, revisit if exposure ever grows |
+| `token_expiry` | when `access_token` needs refreshing (no refresh helper exists yet — nothing uses it until the actual publish job is built) |
+| `scope` | granted OAuth scopes, default `...streetviewpublish` |
+
+RLS is enabled with **zero policies** — deliberate deny-by-default. All reads/writes go through `lib/supabase-admin.js`, only from the `app/api/integrations/google/*` routes, which check the session themselves first.
 
 ---
 
@@ -323,6 +349,10 @@ All routes live under `app/api/`. Unless noted, they use the session-bound clien
 | `/api/polygons/[id]` | PATCH / DELETE | Update status/label/detail (points are immutable) / delete zone |
 | `/api/payments/create-order` `/api/payments/verify` | POST | Razorpay checkout — server looks up the real amount by plan key, client never sends a price |
 | `/api/webhooks/razorpay` | POST | Server-to-server payment confirmation (credits are granted here even if the client never calls `/verify`) |
+| `/api/integrations/google/connect` | GET | Redirects to Google's OAuth consent screen (Street View Publish scope) |
+| `/api/integrations/google/callback` | GET | Exchanges the auth code for tokens, upserts `google_connections` (admin client), redirects back to `/360editor?google=connected\|error` |
+| `/api/integrations/google/status` | GET | `{ connected: false }` or `{ connected: true, email }` |
+| `/api/integrations/google/disconnect` | DELETE | Revokes the token with Google (best-effort), deletes the row |
 
 `PATCH /api/projects/[id]` accepts and clamps: `name`, `show_intro`, `auto_rotate`, `hotspot_size` (40-400), `overlays`, `coverups`.
 

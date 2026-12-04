@@ -13,15 +13,10 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase-server'
 import { uniqueSlug } from '@/lib/slug'
 import { isPublishCycleExpired } from '@/lib/publish-cycle'
+import { siteOrigin } from '@/lib/site-origin'
 
 // Fields the public renderer needs — nothing else is snapshotted.
 const PROJECT_FIELDS = 'id, name, show_intro, auto_rotate, hotspot_size, show_zone_labels, overlays, coverups, cover_logo_url, location_subtitle, contact_phone, whatsapp_number, maps_url'
-
-function siteOrigin(req) {
-    const configured = process.env.NEXT_PUBLIC_SITE_URL
-    if (configured) return configured.replace(/\/+$/, '')
-    return new URL(req.url).origin
-}
 
 export async function POST(req, { params }) {
     try {
