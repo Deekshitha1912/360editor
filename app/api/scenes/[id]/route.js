@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase-server'
 
 // Everything the editor needs back after a write.
 const SCENE_FIELDS =
-    'id, project_id, name, storage_path, url, initial_yaw, initial_pitch, initial_hfov, top_yaw, top_pitch, top_hfov, created_at'
+    'id, project_id, name, storage_path, url, initial_yaw, initial_pitch, initial_hfov, top_yaw, top_pitch, top_hfov, lat, lng, created_at'
 
 // Ownership is checked with its own SELECT, then the write is a plain update.
 //
@@ -34,10 +34,22 @@ export async function PATCH(req, { params }) {
         const { id } = await params
         const body = await req.json()
 
-        const allowed = ['initial_yaw', 'initial_pitch', 'initial_hfov', 'top_yaw', 'top_pitch', 'top_hfov', 'name']
+        const allowed = ['initial_yaw', 'initial_pitch', 'initial_hfov', 'top_yaw', 'top_pitch', 'top_hfov', 'name', 'lat', 'lng']
         const updates = Object.fromEntries(
             Object.entries(body).filter(([k]) => allowed.includes(k))
         )
+
+        // lat/lng are the one pair here meant to be CLEARABLE (an editor
+        // "remove location" action sends '' or null, not a number) — coerce
+        // that to a real null rather than letting '' hit Postgres as a
+        // double precision value and come back as an opaque 500.
+        for (const k of ['lat', 'lng']) {
+            if (k in updates && (updates[k] === '' || updates[k] === undefined)) updates[k] = null
+        }
+        if (typeof updates.lat === 'number' && (updates.lat < -90 || updates.lat > 90))
+            return NextResponse.json({ error: 'Latitude must be between -90 and 90.' }, { status: 400 })
+        if (typeof updates.lng === 'number' && (updates.lng < -180 || updates.lng > 180))
+            return NextResponse.json({ error: 'Longitude must be between -180 and 180.' }, { status: 400 })
 
         if (Object.keys(updates).length === 0)
             return NextResponse.json({ error: 'No valid fields.' }, { status: 400 })
