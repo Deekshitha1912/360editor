@@ -237,6 +237,44 @@ export function ConfirmDeleteModal({ title, description, confirmLabel = 'Delete'
     )
 }
 
+// Summary of one POST /api/projects/[id]/publish-streetview run — published
+// (newly uploaded or already-there-from-a-prior-run), failed (per-scene
+// errors, including a connection-only failure after a successful upload),
+// and skipped (scenes with no location set, not attempted at all).
+export function StreetViewResultModal({ result, onClose }) {
+    const newlyPublished = result.published.filter(p => !p.reused)
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+            <div className="bg-white rounded-2xl border border-editor-border shadow-2xl p-6 w-full max-w-[440px] max-h-[90vh] overflow-y-auto space-y-3">
+                <p className="text-editor-lg font-semibold text-editor-ink">Street View publish results</p>
+                <ul className="text-editor-sm text-editor-ink-muted space-y-1">
+                    <li>{newlyPublished.length} scene{newlyPublished.length === 1 ? '' : 's'} newly published</li>
+                    {result.published.length > newlyPublished.length && (
+                        <li>{result.published.length - newlyPublished.length} already published earlier (skipped re-upload)</li>
+                    )}
+                    {result.skipped > 0 && <li>{result.skipped} scene{result.skipped === 1 ? '' : 's'} skipped (no location set)</li>}
+                </ul>
+                {result.failed.length > 0 && (
+                    <div className="space-y-1">
+                        <p className="text-editor-sm font-semibold text-red-600">{result.failed.length} failed</p>
+                        <ul className="space-y-1">
+                            {result.failed.map((f, i) => (
+                                <li key={i} className="text-editor-xs text-red-500 bg-red-50 rounded-lg px-2.5 py-1.5">
+                                    <span className="font-semibold">{f.name || 'Scene'}:</span> {f.error}
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                )}
+                <button onClick={onClose}
+                        className="w-full h-9 text-editor-base rounded-xl bg-editor-primary text-white font-semibold hover:bg-editor-primary-hover transition-colors">
+                    Close
+                </button>
+            </div>
+        </div>
+    )
+}
+
 // Lets a client grab a ready-to-paste <iframe> snippet from inside the app
 // itself, rather than that snippet only ever existing as something silently
 // dropped on the clipboard — the height is adjustable here (the one thing

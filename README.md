@@ -123,6 +123,7 @@ GOOGLE_OAUTH_CLIENT_SECRET=<google-oauth-client-secret>
 │       ├── projects/route.js            # POST create project
 │       ├── projects/[id]/route.js       # GET (project+scenes+hotspots) / PATCH settings / DELETE
 │       ├── projects/[id]/logo/route.js  # POST upload logo / DELETE logo (bucket: scenes/logos/)
+│       ├── projects/[id]/publish-streetview/route.js # POST → upload located scenes to the user's connected Google Street View
 │       ├── scenes/route.js              # POST create scene row (after upload)
 │       ├── scenes/[id]/route.js         # PATCH (initial view) / DELETE scene
 │       ├── scenes/upload-url/route.js   # POST → returns a signed upload URL (bypasses body limit)
@@ -160,7 +161,8 @@ GOOGLE_OAUTH_CLIENT_SECRET=<google-oauth-client-secret>
 │   ├── overlays.js              # Validate/normalize logos + cover-ups (projects.overlays/coverups)
 │   ├── polygons.js              # Validate/normalize polygon zones; colorForStatus(), centroidOf()
 │   ├── site-origin.js           # siteOrigin(req) — site URL, from NEXT_PUBLIC_SITE_URL or the request
-│   ├── google-oauth.js          # Google OAuth helpers for the Street View "connect" flow (buildAuthUrl, exchangeCodeForTokens, fetchGoogleEmail)
+│   ├── google-oauth.js          # Google OAuth helpers for the Street View "connect" flow (buildAuthUrl, exchangeCodeForTokens, fetchGoogleEmail, refreshAccessToken)
+│   ├── street-view-publish.js   # The actual Street View upload job (getValidAccessToken, uploadAndCreatePhoto, setPhotoConnections)
 │   └── utils.js                 # cn() = clsx + tailwind-merge
 │
 ├── hooks/
@@ -282,6 +284,7 @@ Postgres tables in Supabase (RLS on, keyed to `auth.users`):
 | `storage_path`, `url` | file in the `scenes` bucket |
 | `initial_yaw`, `initial_pitch`, `initial_hfov` | opening camera angle |
 | `lat`, `lng` (double precision, nullable) | added in `db/031_add_scene_location.sql` — real-world GPS of this panorama, for Street View publishing; range-checked (-90..90 / -180..180) |
+| `google_photo_id` (text, nullable) | added in `db/033_add_scene_google_photo_id.sql` — set once this scene has been uploaded to Street View; lets a later publish run skip re-uploading it and only recompute connections |
 | `created_at` | ordering |
 
 **`hotspots`**
@@ -354,6 +357,7 @@ All routes live under `app/api/`. Unless noted, they use the session-bound clien
 | `/api/integrations/google/callback` | GET | Exchanges the auth code for tokens, upserts `google_connections` (admin client), redirects back to `/360editor?google=connected\|error` |
 | `/api/integrations/google/status` | GET | `{ connected: false }` or `{ connected: true, email }` |
 | `/api/integrations/google/disconnect` | DELETE | Revokes the token with Google (best-effort), deletes the row |
+| `/api/projects/[id]/publish-streetview` | POST | Uploads every scene with a location set to the user's connected Google Street View, then links scenes that are connected by a hotspot as Street View "connections" too. Idempotent per scene (skips re-upload if `google_photo_id` is already set). |
 
 `PATCH /api/projects/[id]` accepts and clamps: `name`, `show_intro`, `auto_rotate`, `hotspot_size` (40-400), `overlays`, `coverups`.
 

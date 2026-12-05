@@ -21,7 +21,7 @@ import { planFaceAt, simplifyOutline, matchPlotsToFaces, plotNumberLabels, planF
 import TourPreviewModal from '@/components/360editor/project/preview'
 import { buildTourHtml, escapeHtml } from '@/components/360editor/project/export'
 import { roundTo2, flagsInit, flagsReducer } from '@/components/360editor/project/editor_utils'
-import { Spinner, CameraControls, SettingsModal, ConfirmDeleteModal, ErrorBanner, OverlayRow, EmbedModal } from '@/components/360editor/project/editor_modals'
+import { Spinner, CameraControls, SettingsModal, ConfirmDeleteModal, ErrorBanner, OverlayRow, EmbedModal, StreetViewResultModal } from '@/components/360editor/project/editor_modals'
 import { isPublishCycleExpired, publishCycleEndsAt } from '@/lib/publish-cycle'
 
 // Radians <-> degrees. Hotspot/overlay data is stored in degrees everywhere
@@ -772,6 +772,16 @@ export default function ProjectClient({ projectId }) {
     const [renewing, setRenewing]               = useState(false)
     const [renewError, setRenewError]           = useState('')
 
+    // Publish to Street View — null while /api/integrations/google/status
+    // hasn't answered yet, then {connected, email?}. streetViewResult is the
+    // last run's {published, failed, skipped} summary, shown in a modal until
+    // dismissed; streetViewError is for the request itself failing outright
+    // (network, 400 before any scene was attempted) rather than a per-scene
+    // failure (those live inside streetViewResult.failed).
+    const [googleConn, setGoogleConn]           = useState(null)
+    const [streetViewResult, setStreetViewResult] = useState(null)
+    const [streetViewError, setStreetViewError] = useState('')
+
     // Overlays are edited freely and written once, on Save. Dragging used to
     // PATCH on every drop, which meant a round trip mid-gesture — the pause you
     // could see as the image reloading. Nothing touches the database now until
@@ -830,6 +840,19 @@ export default function ProjectClient({ projectId }) {
     // Closing or switching away from a site plan cancels a pending anchor pick.
     const editingSitePlan = popupState?.arrow_type === 'siteplan'
     useEffect(() => { if (!editingSitePlan) { setAnchorPicking(false); setSnap(null); setZonePick(null) } }, [editingSitePlan])
+
+    // Whether the Street View publish button is even worth showing/enabling
+    // depends on a connected Google account — fetched once on mount, same
+    // "poll this one read-only status route" pattern as the dashboard uses
+    // for the same endpoint.
+    useEffect(() => {
+        let alive = true
+        fetch('/api/integrations/google/status')
+            .then(r => (r.ok ? r.json() : { connected: false }))
+            .then(d => { if (alive) setGoogleConn(d) })
+            .catch(() => { if (alive) setGoogleConn({ connected: false }) })
+        return () => { alive = false }
+    }, [])
 
     // While click-to-zone is on, track the region under the cursor so it can
     // be highlighted before the click (one lookup per animation frame).
@@ -3293,6 +3316,26 @@ export default function ProjectClient({ projectId }) {
         } finally { dispatchFlag('publishing') }
     }
 
+    // ── Publish to Google Street View ──────────────────────────────────────
+    // Independent of the app's own Publish button above — this uploads
+    // scenes (that have a location set) to the connected Google account via
+    // the Street View Publish API, it doesn't touch published_payload or the
+    // public tour link at all.
+    async function publishToStreetView() {
+        if (!project || flags.publishingStreetView) return
+        setStreetViewError('')
+        setStreetViewResult(null)
+        dispatchFlag('publishingStreetView')
+        try {
+            const res = await fetch(`/api/projects/${project.id}/publish-streetview`, { method: 'POST' })
+            const json = await res.json().catch(() => ({}))
+            if (!res.ok) { setStreetViewError(json.error || 'Publish to Street View failed.'); return }
+            setStreetViewResult(json)
+        } catch {
+            setStreetViewError('Network error — nothing was published to Street View.')
+        } finally { dispatchFlag('publishingStreetView') }
+    }
+
     // ── Download as a self-hostable zip ────────────────────────────────────
     // The API route reads live from scenes/hotspots/polygons (same as
     // Publish), so any edit still sitting in an open, unsaved form has to be
@@ -3492,6 +3535,20 @@ export default function ProjectClient({ projectId }) {
                             : <><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Download zip</>}
                     </button>
 
+                    {/* Publish to Street View — only once a Google account is
+                        connected (avatar menu, dashboard) and at least one
+                        scene has a location pin set (scene panel). */}
+                    {googleConn?.connected && (
+                        <button onClick={publishToStreetView}
+                                disabled={flags.publishingStreetView || !scenes.some(s => s.lat != null && s.lng != null)}
+                                title="Upload scenes with a location set to your connected Google account's Street View"
+                                className="flex items-center gap-1.5 h-8 px-3.5 rounded-full border border-editor-border text-editor-ink-muted text-[12px] font-medium hover:bg-editor-subtle disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0">
+                            {flags.publishingStreetView
+                                ? <><Spinner/>Publishing…</>
+                                : <><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 21s-7-6.1-7-11.5a7 7 0 0 1 14 0C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Street View</>}
+                        </button>
+                    )}
+
                     {/* Publish — creates (or refreshes) the permanent public link */}
                     <button onClick={publishTour} disabled={flags.publishing || !scenes.length || hostingExpired}
                             title={hostingExpired ? "This tour's 1-year hosting window has ended — renew it below to publish again" : (publicUrl ? 'Push the current version to the live link' : 'Host this tour on a permanent public link')}
@@ -3557,6 +3614,7 @@ export default function ProjectClient({ projectId }) {
                 )}
 
                 {publishError && <ErrorBanner message={publishError} onDismiss={() => setPublishError('')}/>}
+                {streetViewError && <ErrorBanner message={streetViewError} onDismiss={() => setStreetViewError('')}/>}
                 {overlayError && <ErrorBanner message={overlayError} onDismiss={() => setOverlayError('')}/>}
                 {polygonError && <ErrorBanner message={polygonError} onDismiss={() => setPolygonError('')}/>}
                 {zipError && <ErrorBanner message={zipError} onDismiss={() => setZipError('')}/>}
@@ -4497,6 +4555,9 @@ export default function ProjectClient({ projectId }) {
             )}
             {showEmbedModal && publicUrl && (
                 <EmbedModal url={publicUrl} onClose={() => setShowEmbedModal(false)}/>
+            )}
+            {streetViewResult && (
+                <StreetViewResultModal result={streetViewResult} onClose={() => setStreetViewResult(null)}/>
             )}
             {confirmDelete && (
                 <ConfirmDeleteModal
