@@ -70,9 +70,11 @@ export default function DashboardClient({ user, projects: initialProjects, credi
         const params = new URLSearchParams(window.location.search)
         const result = params.get('google')
         if (result) {
+            const reason = params.get('reason')
             setGoogleBanner(
                 result === 'connected' ? 'Google account connected.'
-                : result === 'error' ? `Couldn't connect your Google account (${params.get('reason') || 'unknown error'}).`
+                : result === 'error' && reason === 'scope_denied' ? "Google account not connected — you need to check the Street View permission box on Google's consent screen, not just sign in."
+                : result === 'error' ? `Couldn't connect your Google account (${reason || 'unknown error'}).`
                 : ''
             )
             const url = new URL(window.location.href)

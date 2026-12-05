@@ -17,7 +17,7 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase-server'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { siteOrigin } from '@/lib/site-origin'
-import { exchangeCodeForTokens, fetchGoogleEmail } from '@/lib/google-oauth'
+import { exchangeCodeForTokens, fetchGoogleEmail, STREET_VIEW_SCOPE } from '@/lib/google-oauth'
 
 const STATE_COOKIE = 'gconn_state'
 // Where the dashboard reads ?google=connected|error|denied from. Adjust if
@@ -48,6 +48,12 @@ export async function GET(req) {
 
     try {
         const tokens = await exchangeCodeForTokens({ code, origin })
+        // Google lets the user uncheck the sensitive-scope box on the consent
+        // screen and still approve — the token exchange succeeds either way,
+        // it just comes back without streetviewpublish in tokens.scope. Catch
+        // that here instead of silently storing a connection that can't
+        // actually publish anything.
+        if (!tokens.scope?.split(' ').includes(STREET_VIEW_SCOPE)) return fail('scope_denied')
         const email = await fetchGoogleEmail(tokens.access_token)
 
         const admin = createAdminClient()
