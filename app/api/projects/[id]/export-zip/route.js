@@ -28,7 +28,7 @@ import { buildTourHtml } from '@/components/360editor/project/export'
 import { ARROWS } from '@/lib/arrows'
 import { projectLogos, projectCoverups } from '@/lib/overlays'
 
-const PROJECT_FIELDS = 'id, name, show_intro, auto_rotate, hotspot_size, show_zone_labels, overlays, coverups, cover_logo_url, location_subtitle, contact_phone, whatsapp_number, maps_url'
+const PROJECT_FIELDS = 'id, name, show_intro, auto_rotate, hotspot_size, show_zone_labels, overlays, coverups, cover_logo_url, location_subtitle, contact_phone, whatsapp_number, maps_url, start_scene_id'
 
 function isHttpUrl(u) {
     return typeof u === 'string' && /^https?:\/\//i.test(u)

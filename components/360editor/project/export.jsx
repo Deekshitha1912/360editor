@@ -5,7 +5,7 @@
 
 import { ARROWS } from '@/lib/arrows'
 import { projectLogos, projectCoverups, overlaysForScene } from '@/lib/overlays'
-import { colorForStatus, borderColorFor, hoverColorFor, badgeLabelStyleFor, STATUS_COLORS } from '@/lib/polygons'
+import { colorForStatus, borderColorFor, hoverColorFor, badgeLabelStyleFor, centroidOf, STATUS_COLORS } from '@/lib/polygons'
 import { DEFAULT_HOTSPOT_COLOR, DEFAULT_LABEL_COLOR } from '@/lib/hotspots'
 
 const PSV_VERSION = '5.15.1'
@@ -165,6 +165,10 @@ export function buildTourHtml({ project, scenes, hotspots, polygons }) {
                 // — that plain string can import lib/polygons.js, this
                 // build step can.
                 labelStyle: badgeLabelStyleFor(z.label_color),
+                // Badge position, also precomputed here — lib/polygons.js's
+                // centroidOf() (projected area centre), the same point the
+                // editor uses, so the tour and the editor always agree.
+                labelAt: centroidOf(z.points || []),
                 detail: z.detail || {},
                 edgeLengths: z.edge_lengths || [],
                 actionType: z.action_type || 'info',
@@ -497,7 +501,7 @@ import { MarkersPlugin } from 'https://cdn.jsdelivr.net/npm/@photo-sphere-viewer
 import { GyroscopePlugin } from 'https://cdn.jsdelivr.net/npm/@photo-sphere-viewer/gyroscope-plugin@${PSV_VERSION}/index.module.min.js';
 ${autorotateImport}
 
-var TOURS=${toursJson};var SM=${sceneListJson};var BRAND=${brandJson};var STATUS_COLORS=${statusColorsJson};
+var TOURS=${toursJson};var SM=${sceneListJson};var START=${safeJson(project.start_scene_id || null)};var BRAND=${brandJson};var STATUS_COLORS=${statusColorsJson};
 
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 // Two-hex-digit alpha suffix for a zone's fill color -- hand-synced copy of
@@ -666,14 +670,13 @@ function arrowMarker(h){
 function coverMarker(c,baseHfov){return {id:'cv_'+c.id,type:'image',image:c.url,size:{width:c.size,height:c.size},position:{yaw:c.yaw+'deg',pitch:c.pitch+'deg'},opacity:c.opacity,rotation:c.rotation+'deg',scale:function(zl){try{return baseHfov/viewer.dataHelper.zoomLevelToFov(zl);}catch(e){return 1;}}};}
 function zoneMarker(z){return {id:'poly_'+z.id,type:'polygon',polygon:z.points.map(function(pt){return [pt[0]+'deg',pt[1]+'deg'];}),svgStyle:{fill:z.color+_alphaHex(z.fillOpacity),stroke:z.borderColor||z.color,strokeWidth:'2'},visible:_zoneShown(z),tooltip:_zoneTip(z),data:z};}
 // The zone's own label as an always-visible badge at its centre -- the
-// plot-number pill a site plan lives on. Plain arithmetic centroid, same
-// simplification lib/polygons.js's centroidOf() documents (not seam-aware),
-// fine for the compact shapes this is for. Non-interactive (pointer-events
-// :none in CSS) so it never steals the zone's own click.
+// plot-number pill a site plan lives on. The centre (z.labelAt) is computed
+// at build time by lib/polygons.js's centroidOf(). Non-interactive
+// (pointer-events:none in CSS) so it never steals the zone's own click.
 function zoneLabelMarker(z){
   if(!z.showLabel||!z.label)return null;
-  var n=z.points.length;if(!n)return null;
-  var cy=0,cp=0;for(var i=0;i<n;i++){cy+=z.points[i][0];cp+=z.points[i][1];}cy/=n;cp/=n;
+  if(!z.points.length||!z.labelAt)return null;
+  var cy=z.labelAt.yaw,cp=z.labelAt.pitch;
   var txt=_plotText(z.label);
   var st=' style="--zc:'+z.color+';'+(z.labelStyle||'')+'"';
   return {id:'zlabel_'+z.id,type:'html',html:'<div class="zone-label'+(txt.length>3?' zl-long':'')+'"'+st+'>'+esc(txt)+'</div>',anchor:'center center',position:{yaw:cy+'deg',pitch:cp+'deg'},visible:_zoneShown(z),style:{pointerEvents:'none'}};
@@ -694,7 +697,9 @@ var _l=0,_t=SM.length;
 function _onLoad(){_l++;var p=Math.round(_l/_t*100);document.getElementById('loadPct').textContent='Loading\\u2026 '+p+'%';document.getElementById('loadFill').style.width=p+'%';if(_l>=_t)setTimeout(function(){document.getElementById('loadOverlay').style.display='none';},400);}
 if(_t===0){document.getElementById('loadOverlay').style.display='none';}else{SM.forEach(function(s){var i=new Image();i.onload=i.onerror=_onLoad;i.src=s.url;});}
 
-var first=SM.length?SM[0].id:null;
+// Start scene picked in the editor, else the oldest scene (SM is ordered by
+// created_at). A stale id (scene since deleted) falls back the same way.
+var first=(START&&TOURS[START])?START:(SM.length?SM[0].id:null);
 var viewer=new Viewer({
   container: document.getElementById('viewer'),
   panorama: first?TOURS[first].panorama:undefined,
