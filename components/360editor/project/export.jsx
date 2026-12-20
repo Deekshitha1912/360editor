@@ -299,14 +299,39 @@ html,body{height:100%;overflow:hidden;font-family:'Poppins',-apple-system,sans-s
    padding, separate from any image above -- empty (no Details, no non-image
    Card contents) means display:none, so an image-only card shows nothing
    but the image. */
-#zoneCard #zcDetail{background:rgba(20,20,26,.92);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.14);border-radius:0 0 14px 14px;padding:14px;max-width:min(480px,calc(100vw - 36px));}
-#zoneCard #zcDetail.zc-solo{border-radius:14px;}
-#zoneCard .zc-row{display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:3px 0;}
-#zoneCard .zc-row span:first-child{opacity:.55}
-#zoneCard .zc-row span:last-child{font-weight:600;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-#zoneCard .zc-body{font-size:12px;line-height:1.5;opacity:.85;margin:8px 0 0;white-space:pre-wrap;}
-#zoneCard .zc-link{display:inline-block;margin:8px 6px 0 0;background:#3730a3;color:#fff;font-size:11px;font-weight:600;text-decoration:none;padding:7px 14px;border-radius:16px;text-align:center;}
-#zoneCard .zc-field-label{font-size:10px;font-weight:700;opacity:.55;text-transform:uppercase;letter-spacing:.04em;margin:10px 0 3px;}
+/* Light card. --zc is the zone's own fill colour (set per open in
+   showZoneCard) and tints the header band, the status dot and the call
+   button, so an available plot's card reads green, a sold one red. */
+#zoneCard.zc-show{animation:zcIn .34s cubic-bezier(.22,1,.36,1);}
+@keyframes zcIn{from{opacity:0;transform:translate(-50%,-46%) scale(.95);}to{opacity:1;transform:translate(-50%,-50%) scale(1);}}
+#zoneCard:not(.zc-hasimg){border-radius:20px;box-shadow:0 24px 60px rgba(0,0,0,.45),0 2px 8px rgba(0,0,0,.2);}
+#zoneCard:not(.zc-hasimg) .zc-close{background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.35);}
+#zoneCard:not(.zc-hasimg) .zc-close:hover{background:rgba(255,255,255,.38);}
+#zoneCard #zcDetail{background:#fbfaf6;color:#1a1a18;border-radius:0 0 16px 16px;padding:0;width:min(360px,calc(100vw - 36px));overflow:hidden;}
+#zoneCard.zc-hasimg #zcDetail{width:auto;max-width:min(480px,calc(100vw - 36px));}
+#zoneCard #zcDetail.zc-solo{border-radius:20px;}
+#zoneCard .zc-hero{position:relative;overflow:hidden;padding:22px 22px 20px;color:#fff;background:linear-gradient(140deg,var(--zc) 0%,color-mix(in srgb,var(--zc) 55%,#06140c) 100%);}
+#zoneCard .zc-hero:before{content:'';position:absolute;right:-46px;top:-56px;width:170px;height:170px;border-radius:50%;background:rgba(255,255,255,.13);}
+#zoneCard .zc-hero:after{content:'';position:absolute;right:40px;bottom:-70px;width:130px;height:130px;border-radius:50%;border:18px solid rgba(255,255,255,.08);}
+#zoneCard .zc-eyebrow{position:relative;font-size:11px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;opacity:.85;}
+#zoneCard .zc-title{position:relative;font-size:44px;font-weight:700;line-height:1.05;margin-top:2px;letter-spacing:-.01em;text-shadow:0 2px 12px rgba(0,0,0,.18);word-break:break-word;}
+#zoneCard .zc-title.zc-title-long{font-size:28px;}
+#zoneCard .zc-proj{position:relative;font-size:12px;opacity:.85;margin-top:4px;}
+#zoneCard .zc-pill{position:relative;display:inline-flex;align-items:center;gap:7px;margin-top:14px;background:#fff;color:#1a1a18;font-size:12px;font-weight:600;padding:5px 13px 5px 10px;border-radius:999px;box-shadow:0 3px 10px rgba(0,0,0,.18);}
+#zoneCard .zc-pill i{width:8px;height:8px;border-radius:50%;background:var(--zc);box-shadow:0 0 0 3px color-mix(in srgb,var(--zc) 28%,transparent);}
+#zoneCard .zc-inner{padding:16px 18px 18px;}
+#zoneCard .zc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px;}
+#zoneCard .zc-tile{background:#fff;border:1px solid #ece9df;border-radius:12px;padding:9px 12px;min-width:0;}
+#zoneCard .zc-tile b{display:block;font-size:10px;font-weight:600;color:#8a877c;text-transform:uppercase;letter-spacing:.07em;}
+#zoneCard .zc-tile span{display:block;font-size:15px;font-weight:600;color:#1a1a18;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+#zoneCard .zc-body{font-size:13px;line-height:1.6;color:#4a4840;margin:0 0 2px;white-space:pre-wrap;}
+#zoneCard .zc-field-label{font-size:10px;font-weight:700;color:#8a877c;text-transform:uppercase;letter-spacing:.07em;margin:10px 0 3px;}
+#zoneCard .zc-link{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;margin-top:14px;background:#1a1a18;color:#fff;font-size:14px;font-weight:600;text-decoration:none;padding:13px 16px;border-radius:13px;box-shadow:0 6px 16px rgba(0,0,0,.16);transition:transform .15s ease,box-shadow .15s ease,filter .15s ease;}
+#zoneCard .zc-link:hover{transform:translateY(-1px);box-shadow:0 10px 22px rgba(0,0,0,.22);filter:brightness(1.05);}
+#zoneCard .zc-link + .zc-link{margin-top:8px;}
+#zoneCard .zc-link.zc-wa{background:#25d366;}
+#zoneCard .zc-link.zc-tel{background:var(--zc);}
+#zoneCard .zc-link svg{flex:none;}
 #imgLightbox{display:none;position:fixed;inset:0;z-index:95000;background:rgba(10,10,14,.55);backdrop-filter:blur(2px);align-items:center;justify-content:center;opacity:0;transition:opacity .25s ease;}
 #imgLightbox.show{opacity:1;}
 #imgLbFrame{position:relative;max-width:90vw;max-height:88vh;transform:scale(.9);transition:transform .32s cubic-bezier(.22,1,.36,1);}
@@ -1014,43 +1039,79 @@ function _edgeLabelLoop(){
 requestAnimationFrame(_edgeLabelLoop);
 function hideZoneCard(){document.getElementById('zoneCard').style.display='none';document.getElementById('zoneCardBackdrop').style.display='none';}
 window.hideZoneCard=hideZoneCard;
+var _ZC_STATUS={available:'Available',booked:'Booked',sold:'Sold',reserved:'Reserved'};
+function _zcStatusText(s){s=String(s||'').trim();return _ZC_STATUS[s.toLowerCase()]||(s.charAt(0).toUpperCase()+s.slice(1));}
+var _ZC_ICON={
+  wa:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  tel:'<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>',
+  go:'<path d="M5 12h14M13 6l6 6-6 6"/>'
+};
+function _zcIcon(k){return '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'+_ZC_ICON[k]+'</svg>';}
+function _zcEl(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 function showZoneCard(z){
+  var card=document.getElementById('zoneCard');
   var images=document.getElementById('zcImages');
   var body=document.getElementById('zcDetail');
   images.innerHTML='';body.innerHTML='';
+  card.style.setProperty('--zc',z.color||'#22c55e');
+  var fields=z.infoFields||[];
+  // A card that carries its own image (a designed poster, like a developer's
+  // branded plot card) shows that image as-is, with no header band on top of
+  // it -- the poster already is the header.
+  var hasImg=fields.some(function(f){return f.type==='image';});
+  card.classList.toggle('zc-hasimg',hasImg);
+  if(!hasImg){
+    var hero=_zcEl('div','zc-hero');
+    var label=String(z.label||'').trim();
+    hero.appendChild(_zcEl('div','zc-eyebrow',label?'Plot':'Zone'));
+    var title=_zcEl('div','zc-title',label||_zcStatusText(z.status));
+    if(title.textContent.length>6)title.className+=' zc-title-long';
+    hero.appendChild(title);
+    if(BRAND.name)hero.appendChild(_zcEl('div','zc-proj',BRAND.name));
+    if(label&&z.status){var pill=_zcEl('div','zc-pill');pill.appendChild(_zcEl('i'));pill.appendChild(document.createTextNode(_zcStatusText(z.status)));hero.appendChild(pill);}
+    body.appendChild(hero);
+  }
+  var inner=_zcEl('div','zc-inner');
+  // Detail rows as tiles. Plot number and status are skipped when the header
+  // already shows them, rather than repeating them in a tile underneath.
+  var grid=_zcEl('div','zc-grid');
   Object.keys(z.detail||{}).forEach(function(k){
-    var row=document.createElement('div');row.className='zc-row';
-    var a=document.createElement('span');a.textContent=k;
-    var b=document.createElement('span');b.textContent=String(z.detail[k]);
-    row.appendChild(a);row.appendChild(b);body.appendChild(row);
+    if(!hasImg&&/^(plot|plot ?no[.]?|plot ?number|status)$/i.test(k.trim()))return;
+    var t=_zcEl('div','zc-tile');t.appendChild(_zcEl('b',null,k));t.appendChild(_zcEl('span',null,String(z.detail[k])));
+    t.title=k+': '+z.detail[k];grid.appendChild(t);
   });
+  if(grid.children.length===1)grid.style.gridTemplateColumns='1fr';
+  if(grid.children.length)inner.appendChild(grid);
   // Optional extras shared with the hotspot info card (same action-system
-  // fields, same InfoFieldsEditor-built list) -- absent on every zone that
-  // predates this, so nothing renders when the list is empty. Images go into
-  // their own unpadded container (see #zcImages/.zc-image CSS for why --
-  // sized to their own natural dimensions, never a fixed box), everything
-  // else into the padded/dark #zcDetail.
-  (z.infoFields||[]).forEach(function(f){
+  // fields, same InfoFieldsEditor-built list). Images go into their own
+  // unpadded container (#zcImages, sized to their natural dimensions, never a
+  // fixed box); everything else into the card body below.
+  fields.forEach(function(f){
     if(f.type==='image'){
-      var img=document.createElement('img');img.className='zc-image';img.src=f.value;img.alt=f.label||'';
+      var img=_zcEl('img','zc-image');img.src=f.value;img.alt=f.label||'';
       images.appendChild(img);
-      if(f.label){var cap=document.createElement('p');cap.className='zc-caption';cap.textContent=f.label;images.appendChild(cap);}
+      if(f.label)images.appendChild(_zcEl('p','zc-caption',f.label));
     }else if(f.type==='link'){
-      var link=document.createElement('a');link.className='zc-link';link.href=f.value;link.target='_blank';link.rel='noopener';link.textContent=f.label||'Learn more';
-      body.appendChild(link);
+      var v=String(f.value||'');
+      var kind=(v.indexOf('wa.me/')>=0||v.indexOf('whatsapp.com')>=0)?'wa':(v.indexOf('tel:')===0?'tel':'go');
+      var link=_zcEl('a','zc-link'+(kind==='go'?'':' zc-'+kind));link.href=v;link.target='_blank';link.rel='noopener';
+      link.innerHTML=_zcIcon(kind);link.appendChild(_zcEl('span',null,f.label||'Learn more'));
+      inner.appendChild(link);
     }else{
-      if(f.label){var lbl=document.createElement('p');lbl.className='zc-field-label';lbl.textContent=f.label;body.appendChild(lbl);}
-      var txt=document.createElement('p');txt.className='zc-body';txt.textContent=f.value;body.appendChild(txt);
+      if(f.label)inner.appendChild(_zcEl('p','zc-field-label',f.label));
+      inner.appendChild(_zcEl('p','zc-body',f.value));
     }
   });
-  // Hidden rather than left as an empty padded box when there's no non-image
-  // content at all -- an image-only card (the common case) should show
-  // nothing but the image. zc-solo (full corner radius, not just the bottom
-  // two) applies whenever there's no image above it to square off against.
+  if(inner.children.length)body.appendChild(inner);
+  // Hidden rather than left as an empty box when there's no non-image
+  // content at all -- an image-only card shows nothing but the image.
+  // zc-solo (full corner radius) applies when there's no image above it.
   body.style.display=body.children.length?'':'none';
-  body.classList.toggle('zc-solo',!images.children.length);
-  document.getElementById('zoneCard').style.display='block';
+  body.classList.toggle('zc-solo',!hasImg);
+  card.style.display='block';
   document.getElementById('zoneCardBackdrop').style.display='block';
+  // Restart the entrance animation on every open.
+  card.classList.remove('zc-show');void card.offsetWidth;card.classList.add('zc-show');
 }
 document.getElementById('zoneCardBackdrop').addEventListener('click',hideZoneCard);
 
