@@ -16,7 +16,7 @@ import { isPublishCycleExpired } from '@/lib/publish-cycle'
 import { siteOrigin } from '@/lib/site-origin'
 
 // Fields the public renderer needs — nothing else is snapshotted.
-const PROJECT_FIELDS = 'id, name, show_intro, auto_rotate, hotspot_size, show_zone_labels, overlays, coverups, cover_logo_url, location_subtitle, contact_phone, whatsapp_number, maps_url'
+const PROJECT_FIELDS = 'id, name, show_intro, auto_rotate, hotspot_size, show_zone_labels, overlays, coverups, cover_logo_url, location_subtitle, contact_phone, whatsapp_number, maps_url, start_scene_id'
 
 export async function POST(req, { params }) {
     try {
@@ -101,6 +101,7 @@ export async function POST(req, { params }) {
                 contact_phone: project.contact_phone || null,
                 whatsapp_number: project.whatsapp_number || null,
                 maps_url: project.maps_url || null,
+                start_scene_id: project.start_scene_id || null,
             },
             scenes,
             hotspots: hotspots ?? [],

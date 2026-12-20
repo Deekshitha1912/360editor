@@ -960,7 +960,10 @@ export default function ProjectClient({ projectId }) {
                 setScenes(data.scenes)
                 setHotspots(data.hotspots)
                 setPolygons(data.polygons ?? [])
-                if (data.scenes.length > 0) setActiveScene(data.scenes[0])
+                // Open on the project's chosen start scene (same rule as the
+                // published tour), falling back to the oldest scene.
+                if (data.scenes.length > 0)
+                    setActiveScene(data.scenes.find(s => s.id === data.project.start_scene_id) ?? data.scenes[0])
             } catch {
                 setLoadError('Network error — could not reach the server.')
             } finally {
@@ -3178,6 +3181,25 @@ export default function ProjectClient({ projectId }) {
         setPolygonToDelete(null)
     }
 
+    // Which scene the tour opens on (projects.start_scene_id, db/034).
+    // Optimistic: the star moves immediately, and moves back if the save fails.
+    async function setStartScene(sceneId) {
+        const prev = project?.start_scene_id ?? null
+        const next = sceneId
+        if (next === prev) return
+        setProject(p => ({ ...p, start_scene_id: next }))
+        try {
+            const res = await fetch(`/api/projects/${projectId}`, {
+                method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ start_scene_id: next }),
+            })
+            if (!res.ok) throw new Error()
+        } catch {
+            setProject(p => ({ ...p, start_scene_id: prev }))
+            throw new Error('Could not set the start scene.')
+        }
+    }
+
     // Captures wherever you've currently panned/zoomed to and saves it as this
     // scene's opening view. The column and PATCH /api/scenes/[id] support have
     // existed since the start; this is the first thing that actually calls it.
@@ -3628,6 +3650,8 @@ export default function ProjectClient({ projectId }) {
                             <ScenePanel projectId={projectId} scenes={scenes}
                                         activeSceneId={activeScene?.id}
                                         onSelectScene={setActiveScene}
+                                        startSceneId={scenes.some(s => s.id === project?.start_scene_id) ? project.start_scene_id : (scenes[0]?.id ?? null)}
+                                        onSetStartScene={setStartScene}
                                         onScenesChange={updated => { setScenes(updated); if (!activeScene && updated.length) setActiveScene(updated[0]) }}/>
                         </div>
                     )}

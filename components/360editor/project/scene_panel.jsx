@@ -34,7 +34,7 @@ const MAX_CONCURRENT_UPLOADS = 3
 
 let queueIdSeq = 0
 
-export default function ScenePanel({ projectId, scenes, onScenesChange, onSelectScene, activeSceneId }) {
+export default function ScenePanel({ projectId, scenes, onScenesChange, onSelectScene, activeSceneId, startSceneId, onSetStartScene }) {
     const fileInputRef = useRef(null)
     const [queue, setQueue] = useState([])  // [{id, file, name, preview, status: 'queued'|'uploading'|'error', error}]
     const [confirmDelete, setConfirmDelete] = useState(null)
@@ -381,6 +381,26 @@ export default function ScenePanel({ projectId, scenes, onScenesChange, onSelect
                         >
                             <svg width="9" height="9" viewBox="0 0 24 24" fill={scene.lat != null ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.5"><path d="M12 21s-7-6.1-7-11.5a7 7 0 0 1 14 0C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5" fill={scene.lat != null ? '#fff' : 'none'}/></svg>
                         </button>
+                        {/* Start scene — the one the tour opens on. Below the
+                            delete button (top-right), mirroring the location
+                            pin on the left. Filled and always visible on the
+                            current start scene (the oldest one until another
+                            is chosen); hover-only on the others. */}
+                        {onSetStartScene && (
+                            <button
+                                onClick={e => {
+                                    e.stopPropagation()
+                                    setError('')
+                                    onSetStartScene(scene.id).catch(err => setError(err.message))
+                                }}
+                                title={scene.id === startSceneId ? 'Tour opens on this scene' : 'Set as start scene'}
+                                className={`absolute top-[26px] right-1.5 w-5 h-5 bg-white/80 rounded flex items-center justify-center transition-all ${
+                                    scene.id === startSceneId ? 'text-amber-500 opacity-100' : 'text-editor-ink-muted opacity-0 group-hover:opacity-100 hover:text-amber-500 hover:bg-amber-50'
+                                }`}
+                            >
+                                <svg width="10" height="10" viewBox="0 0 24 24" fill={scene.id === startSceneId ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/></svg>
+                            </button>
+                        )}
                     </div>
                 ))}
             </div>

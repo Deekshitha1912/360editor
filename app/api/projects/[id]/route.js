@@ -13,7 +13,7 @@ export async function GET(_req, { params }) {
         const [projectRes, scenesRes, hotspotsRes, polygonsRes] = await Promise.all([
             supabase
                 .from('projects')
-                .select('id, name, created_at, show_intro, auto_rotate, hotspot_size, show_zone_labels, overlays, coverups, cover_logo_url, location_subtitle, contact_phone, whatsapp_number, maps_url, slug, published_at, publish_cycle_started_at')
+                .select('id, name, created_at, show_intro, auto_rotate, hotspot_size, show_zone_labels, overlays, coverups, cover_logo_url, location_subtitle, contact_phone, whatsapp_number, maps_url, start_scene_id, slug, published_at, publish_cycle_started_at')
                 .eq('id', id)
                 .eq('user_id', user.id)
                 .single(),
@@ -93,7 +93,7 @@ export async function PATCH(req, { params }) {
         // Only allow safe fields to be patched
         // logo_url / logo_x / logo_y / logo_size were dropped by
         // db/overlays_cleanup.sql — logos live in `overlays` now.
-        const allowed = ['show_intro', 'auto_rotate', 'name', 'hotspot_size', 'show_zone_labels', 'cover_logo_url', 'location_subtitle', 'contact_phone', 'whatsapp_number', 'maps_url']
+        const allowed = ['show_intro', 'auto_rotate', 'name', 'hotspot_size', 'show_zone_labels', 'cover_logo_url', 'location_subtitle', 'contact_phone', 'whatsapp_number', 'maps_url', 'start_scene_id']
         const updates = Object.fromEntries(
             Object.entries(body).filter(([k]) => allowed.includes(k))
         )
@@ -115,6 +115,19 @@ export async function PATCH(req, { params }) {
         // Tour contact fields: trimmed and capped; blank clears (hides the button).
         for (const [k, max] of [['location_subtitle', 120], ['contact_phone', 40], ['whatsapp_number', 40], ['maps_url', 1000]])
             if (k in updates) updates[k] = (typeof updates[k] === 'string' ? updates[k].trim().slice(0, max) : '') || null
+
+        // Start scene must be one of THIS project's scenes (or null = oldest
+        // scene first). The FK alone would accept another project's scene id.
+        if ('start_scene_id' in updates) {
+            updates.start_scene_id = updates.start_scene_id || null
+            if (updates.start_scene_id) {
+                const { data: owned } = await supabase
+                    .from('scenes').select('id')
+                    .eq('id', updates.start_scene_id).eq('project_id', id)
+                    .maybeSingle()
+                if (!owned) return NextResponse.json({ error: 'That scene is not part of this project.' }, { status: 400 })
+            }
+        }
 
         // Screen-anchored logos. Sanitised server-side — the client decides
         // layout, never what is structurally valid. normalizeLogos returns null

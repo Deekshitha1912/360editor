@@ -497,7 +497,7 @@ import { MarkersPlugin } from 'https://cdn.jsdelivr.net/npm/@photo-sphere-viewer
 import { GyroscopePlugin } from 'https://cdn.jsdelivr.net/npm/@photo-sphere-viewer/gyroscope-plugin@${PSV_VERSION}/index.module.min.js';
 ${autorotateImport}
 
-var TOURS=${toursJson};var SM=${sceneListJson};var BRAND=${brandJson};var STATUS_COLORS=${statusColorsJson};
+var TOURS=${toursJson};var SM=${sceneListJson};var START=${safeJson(project.start_scene_id || null)};var BRAND=${brandJson};var STATUS_COLORS=${statusColorsJson};
 
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 // Two-hex-digit alpha suffix for a zone's fill color -- hand-synced copy of
@@ -694,7 +694,9 @@ var _l=0,_t=SM.length;
 function _onLoad(){_l++;var p=Math.round(_l/_t*100);document.getElementById('loadPct').textContent='Loading\\u2026 '+p+'%';document.getElementById('loadFill').style.width=p+'%';if(_l>=_t)setTimeout(function(){document.getElementById('loadOverlay').style.display='none';},400);}
 if(_t===0){document.getElementById('loadOverlay').style.display='none';}else{SM.forEach(function(s){var i=new Image();i.onload=i.onerror=_onLoad;i.src=s.url;});}
 
-var first=SM.length?SM[0].id:null;
+// Start scene picked in the editor, else the oldest scene (SM is ordered by
+// created_at). A stale id (scene since deleted) falls back the same way.
+var first=(START&&TOURS[START])?START:(SM.length?SM[0].id:null);
 var viewer=new Viewer({
   container: document.getElementById('viewer'),
   panorama: first?TOURS[first].panorama:undefined,
