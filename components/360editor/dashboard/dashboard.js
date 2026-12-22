@@ -37,6 +37,7 @@ export default function DashboardClient({ user, projects: initialProjects, credi
     const [showNewProject, setShowNewProject] = useState(false)
     const [projectName, setProjectName] = useState('')
     const [creating, setCreating] = useState(false)
+    const [duplicatingId, setDuplicatingId] = useState(null)
     const [error, setError] = useState('')
     // Google Street View connection — step toward publishing tours there.
     // null = still loading; { connected: false }; { connected: true, email }.
@@ -128,6 +129,28 @@ export default function DashboardClient({ user, projects: initialProjects, credi
             setError('Network error — please try again.')
         } finally {
             setCreating(false)
+        }
+    }
+
+    // Full independent copy — rows AND image files (see
+    // app/api/projects/[id]/duplicate/route.js). One credit, like creating.
+    async function duplicateProject(p, e) {
+        e.stopPropagation()
+        if (duplicatingId) return
+        if (!confirm(`Make a copy of "${p.name}"? This uses 1 credit.`)) return
+        setDuplicatingId(p.id)
+        setError('')
+        try {
+            const res = await fetch(`/api/projects/${p.id}/duplicate`, { method: 'POST' })
+            const json = await res.json().catch(() => ({}))
+            if (res.status === 402) { router.push('/pricing?nocredits=1'); return }
+            if (!res.ok) { alert(json.error || 'Could not duplicate the tour.'); return }
+            setProjects(prev => [json.project, ...prev])
+            setAvailable(a => Math.max(a - 1, 0))
+        } catch {
+            alert('Network error — please try again.')
+        } finally {
+            setDuplicatingId(null)
         }
     }
 
@@ -422,6 +445,21 @@ export default function DashboardClient({ user, projects: initialProjects, credi
                                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                                             <path d="M18 6L6 18M6 6l12 12"/>
                                         </svg>
+                                    </button>
+                                    <button
+                                        onClick={e => duplicateProject(p, e)}
+                                        disabled={!!duplicatingId}
+                                        aria-label="Duplicate tour"
+                                        className={`absolute top-2.5 left-11 w-7 h-7 rounded-lg flex items-center justify-center text-white/80 hover:text-white hover:bg-[#3730a3]/85 transition-all bg-black/30 backdrop-blur border-none cursor-pointer disabled:cursor-wait ${
+                                            duplicatingId === p.id ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                                        }`}
+                                        title={duplicatingId === p.id ? 'Copying…' : 'Duplicate tour'}
+                                    >
+                                        {duplicatingId === p.id ? (
+                                            <svg className="animate-spin" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M21 12a9 9 0 1 1-6.2-8.56"/></svg>
+                                        ) : (
+                                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>
+                                        )}
                                     </button>
                                 </div>
                             )
