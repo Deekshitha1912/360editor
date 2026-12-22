@@ -269,11 +269,6 @@ html,body{height:100%;overflow:hidden;font-family:'Poppins',-apple-system,sans-s
 #loadOverlay{position:fixed;inset:0;background:#0a0a0a;color:#fff;display:flex;justify-content:center;align-items:center;flex-direction:column;z-index:100001;}
 #loadTitle{font-size:22px;font-weight:600;margin-bottom:8px;}#loadPct{font-size:13px;opacity:.55;margin-bottom:22px}
 #loadBar{width:260px;height:3px;background:rgba(255,255,255,.18);border-radius:2px;overflow:hidden}#loadFill{height:100%;background:#3730a3;width:0%;transition:width .3s ease}
-#rotateOverlay{position:fixed;inset:0;background:#0a0a0a;color:#fff;display:none;justify-content:center;align-items:center;flex-direction:column;z-index:100000;text-align:center;padding:24px;}
-@keyframes breathe{0%,100%{transform:scale(1);opacity:.75}50%{transform:scale(1.08);opacity:1}}
-#rotateOverlay svg{animation:breathe 2.8s ease-in-out infinite;margin-bottom:20px}
-#rotateOverlay p{font-size:19px;font-weight:600;line-height:1.5;opacity:.9}
-@media(orientation:portrait){#rotateOverlay{display:flex}}
 #zoneCardBackdrop{display:none;position:fixed;inset:0;z-index:24999;background:rgba(10,10,14,.55);backdrop-filter:blur(2px);}
 /* No fixed width -- a position:fixed block with no width/right set shrinks
    to fit its content, so the card hugs whatever's actually inside it
@@ -482,11 +477,26 @@ html,body{height:100%;overflow:hidden;font-family:'Poppins',-apple-system,sans-s
 .pl i{width:14px;height:2px;}
 #stripToggle{display:flex;bottom:78px;}
 }
+/* Phone held upright. The tour used to refuse portrait outright (a full-
+   screen "rotate your device" overlay); it now lays itself out for it. The
+   only real collision on a narrow screen is the top row: the brand badge
+   and the five top-bar buttons don't fit side by side, so the badge gets the
+   whole first row and the buttons (and the panels they open) drop to a
+   second row. Everything else already fits from the 900px block above. */
+@media(max-width:900px) and (orientation:portrait){
+#brand{top:12px;left:12px;max-width:calc(100vw - 24px);}
+#topbar{top:66px;right:12px;gap:6px;}
+#rail{right:12px;}
+#ddFilter,#nearbyPanel{top:116px;right:12px;width:calc(100vw - 24px);max-height:calc(100vh - 132px);}
+#legend{left:12px;}
+#strip{left:12px;right:12px;}
+#stripToggle{right:12px;}
+#sceneSidebar{right:64px;}
+}
 </style>
 </head>
 <body>
 <div id="loadOverlay">${coverLogoHtml}<div id="loadTitle">${escapeHtml(project.name)}</div><div id="loadPct">Loading… 0%</div><div id="loadBar"><div id="loadFill"></div></div></div>
-<div id="rotateOverlay"><svg width="72" height="72" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.4"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 17h.01"/></svg><p>Please rotate your device<br>to landscape mode</p></div>
 ${introHtml}
 <div id="viewer"></div>
 ${logoHtml}
@@ -1366,7 +1376,5 @@ function toggleSceneSidebar(){
 }
 window.toggleSceneSidebar=toggleSceneSidebar;
 document.addEventListener('fullscreenchange',function(){var fs=document.fullscreenElement,sb=document.getElementById('sceneSidebar'),sbt=document.getElementById('sbToggle'),ct=document.getElementById('controls'),lg=document.getElementById('wmLayer'),zcb=document.getElementById('zoneCardBackdrop'),zc=document.getElementById('zoneCard'),lb=document.getElementById('imgLightbox');if(fs){if(sb&&!fs.contains(sb))fs.appendChild(sb);if(sbt&&!fs.contains(sbt))fs.appendChild(sbt);if(ct&&!fs.contains(ct))fs.appendChild(ct);if(lg&&!fs.contains(lg))fs.appendChild(lg);if(zcb&&!fs.contains(zcb))fs.appendChild(zcb);if(zc&&!fs.contains(zc))fs.appendChild(zc);if(lb&&!fs.contains(lb))fs.appendChild(lb);}else{if(sb)document.body.appendChild(sb);if(sbt)document.body.appendChild(sbt);if(ct)document.body.appendChild(ct);if(lg)document.body.appendChild(lg);if(zcb)document.body.appendChild(zcb);if(zc)document.body.appendChild(zc);if(lb)document.body.appendChild(lb);}});
-function _chk(){var l=window.innerWidth>window.innerHeight;document.getElementById('rotateOverlay').style.display=l?'none':'flex';}
-window.addEventListener('orientationchange',function(){setTimeout(_chk,300);});window.addEventListener('resize',function(){setTimeout(_chk,300);});setTimeout(_chk,300);
 </script></body></html>`
 }
