@@ -400,11 +400,21 @@ html,body{height:100%;overflow:hidden;font-family:'Poppins',-apple-system,sans-s
 .pl:hover,.pl.active{background:#ecebe4;}
 .pl i{width:24px;height:3px;border-radius:2px;display:block;}
 .pl.dim{opacity:.28;}
-/* Hidden outside the phone breakpoint -- the plot strip isn't collapsible
-   on desktop/tablet, only on phone where it eats a lot of vertical space. */
-#stripToggle{display:none;position:fixed;right:20px;bottom:88px;z-index:20000;width:34px;height:34px;border-radius:50%;border:none;align-items:center;justify-content:center;cursor:pointer;background:#14141a;color:#fff;box-shadow:0 3px 14px rgba(0,0,0,.35);}
-#stripToggle svg{transition:transform .2s ease;}
-#stripToggle.open svg{transform:rotate(180deg);}
+/* Show/hide-all controls (#uiToggle, an eye). It is the first button of the
+   rail, so it sits above zoom-in in every layout. Tapping it hides every
+   control -- badge, top bar, rest of the rail, legend, plot strip, scene
+   list, open panels -- for a clean view, and slides the eye itself to where
+   the top bar's last button (Location) was, via a transform measured in JS
+   (_placeUiToggle). Tapping again brings everything back and the eye
+   returns. Hiding is visibility+opacity, not display:none, so every
+   element keeps its box and the eye's target can still be measured. */
+#brand,#topbar,#legend,#strip,#sceneSidebar,.dd,#nearbyPanel{transition:opacity .25s ease,visibility .25s ease;}
+#rail>.rb{transition:opacity .25s ease,visibility .25s ease,transform .15s ease,background .15s ease;}
+#rail>#uiToggle{transition:transform .38s cubic-bezier(.22,1,.36,1),background .15s ease;}
+#rail>#uiToggle:hover{transform:none;}
+#rail>#uiToggle.no-anim{transition:none;}
+body.ui-off #rail>#uiToggle{background:var(--brand);color:#fff;}
+body.ui-off #brand,body.ui-off #topbar,body.ui-off #legend,body.ui-off #strip,body.ui-off #sceneSidebar,body.ui-off .dd,body.ui-off #nearbyPanel,body.ui-off #rail>.rb:not(#uiToggle){opacity:0;visibility:hidden;pointer-events:none;}
 .tb.on,.tb.on:hover{background:var(--brand);color:#fff;}
 .fp-title,.np-title{font-size:17px;font-weight:600;color:#14241d;}
 #ddFilter{position:fixed;top:66px;right:20px;z-index:20002;width:min(340px,calc(100vw - 40px));max-height:calc(100vh - 82px);min-width:0;padding:18px;border-radius:14px;background:#fbfaf6;}
@@ -468,14 +478,27 @@ html,body{height:100%;overflow:hidden;font-family:'Poppins',-apple-system,sans-s
 .rb:hover{background:#1f1f26;}
 /* Phone fixes, part 4 (plot strip): the "01 02 03…" strip was sized for
    desktop (60px tall, 44px-wide pills) and ate a lot of a phone's vertical
-   space regardless. Shrunk here, plus #stripToggle (hidden by default,
-   see base rules) becomes visible only at this breakpoint so the strip is
-   collapsible on phone without adding a collapse control desktop never
-   needed. */
+   space regardless. Shrunk here; the eye button (#uiToggle) hides it along
+   with every other control when a clear view is wanted. */
 #strip{height:40px;padding:0 10px;gap:4px;border-radius:10px;}
 .pl{min-width:28px;height:30px;padding:0 4px;font-size:10px;gap:2px;}
 .pl i{width:14px;height:2px;}
-#stripToggle{display:flex;bottom:78px;}
+}
+/* Phone held sideways: little height. Eight 40px rail buttons (with the
+   eye) would run into the top bar, so the rail and top bar shrink and
+   tighten, the badge and top bar sit closer to the edge, and the legend
+   and strip hug the bottom. */
+@media(max-height:500px) and (orientation:landscape){
+#brand{top:10px;left:12px;padding:4px 14px 4px 4px;}
+#brandMark{width:30px;height:30px;}
+#topbar{top:10px;right:12px;gap:6px;}
+.tb.chip{width:34px;height:34px;}
+#rail{right:12px;gap:5px;top:calc(50% + 22px);}
+.rb{width:32px;height:32px;}
+.rb svg{width:16px;height:16px;}
+#legend{left:12px;bottom:58px;padding:5px 12px;font-size:11px;}
+#strip{left:12px;right:56px;bottom:10px;height:38px;}
+#sceneSidebar{right:56px;max-height:70vh;}
 }
 /* Phone held upright. The tour used to refuse portrait outright (a full-
    screen "rotate your device" overlay); it now lays itself out for it. The
@@ -490,7 +513,6 @@ html,body{height:100%;overflow:hidden;font-family:'Poppins',-apple-system,sans-s
 #ddFilter,#nearbyPanel{top:116px;right:12px;width:calc(100vw - 24px);max-height:calc(100vh - 132px);}
 #legend{left:12px;}
 #strip{left:12px;right:12px;}
-#stripToggle{right:12px;}
 #sceneSidebar{right:64px;}
 }
 </style>
@@ -512,6 +534,7 @@ ${logoHtml}
 </div>
 <div id="nearbyPanel"><div class="np-head"><div class="np-title">Nearby landmarks</div><button class="np-close" id="npClose" type="button" aria-label="Close">&times;</button></div><p class="np-help">Tap a place to turn the view towards it.</p><div id="npList"></div></div>
 <div id="rail">
+  <button class="rb" id="uiToggle" type="button" title="Hide controls" aria-label="Hide controls" aria-pressed="false"></button>
   <button class="rb" id="rbIn" type="button" title="Zoom in" aria-label="Zoom in"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>
   <button class="rb" id="rbOut" type="button" title="Zoom out" aria-label="Zoom out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button>
   <button class="rb" id="rbTop" type="button" title="Top view" aria-label="Top view"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M12 3.5v17M3.5 12H12"/></svg></button>
@@ -521,7 +544,6 @@ ${logoHtml}
   <button class="rb" id="rbFs" type="button" title="Fullscreen" aria-label="Fullscreen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
 </div>
 <div id="legend" class="chip"></div>
-<button id="stripToggle" type="button" aria-label="Collapse plot list" title="Collapse plot list"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
 <div id="strip" class="chip"></div>
 <div id="sceneSidebar" class="hidden"></div>
 <script type="importmap">
@@ -741,6 +763,9 @@ var viewer=new Viewer({
   defaultYaw:(first?TOURS[first].yaw:0)+'deg',
   defaultPitch:(first?TOURS[first].pitch:0)+'deg',
   minFov:30,maxFov:130,navbar:false,
+  // Drag/swipe sensitivity (PSV default 1): each swipe turns the view a bit
+  // further, so looking around on a phone takes fewer swipes.
+  moveSpeed:1.5,
   plugins:[[MarkersPlugin,{}],[GyroscopePlugin,{}]${autorotatePluginEntry}],
 });
 var mp=viewer.getPlugin(MarkersPlugin);
@@ -1283,7 +1308,6 @@ function _renderChrome(id){
     strip.appendChild(btn);
   });
   _show('strip',plots.length>0);
-  _show('stripToggle',plots.length>0);
   var maxSize=0;plots.forEach(function(z){if(z.sizeNum>maxSize)maxSize=z.sizeNum;});
   if(_minSize>maxSize)_minSize=0;
   var fd=document.getElementById('ddFilter');fd.innerHTML='';
@@ -1345,12 +1369,37 @@ document.getElementById('rbTop').addEventListener('click',topView);
 document.getElementById('rbLook').addEventListener('click',lookAround);
 document.getElementById('rbFs').addEventListener('click',toggleFS);
 document.getElementById('rbScenes').addEventListener('click',toggleSceneSidebar);
-document.getElementById('stripToggle').addEventListener('click',function(){
-  var collapsed=!document.getElementById('strip').classList.contains('collapsed');
-  document.getElementById('strip').classList.toggle('collapsed',collapsed);
-  this.classList.toggle('open',collapsed);
-  this.title=collapsed?'Show plot list':'Collapse plot list';
-});
+// Show/hide-all controls -- see the #uiToggle CSS for the behaviour.
+var _uiOff=false;
+var _EYE='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+var _EYE_OFF='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="M1 1l22 22"/></svg>';
+function _placeUiToggle(animate){
+  var t=document.getElementById('uiToggle');if(!t)return;
+  if(!animate)t.classList.add('no-anim');
+  t.style.transform='';
+  if(_uiOff){
+    // Target: the last top-bar button still shown (Location when set).
+    var cur=t.getBoundingClientRect(),target=null;
+    var bs=document.querySelectorAll('#topbar > *');
+    for(var i=bs.length-1;i>=0;i--){var r=bs[i].getBoundingClientRect();if(r.width>0){target=r;break;}}
+    var tx=target?target.right:window.innerWidth-16,ty=target?target.top+target.height/2:16+cur.height/2;
+    t.style.transform='translate('+Math.round(tx-cur.right)+'px,'+Math.round(ty-(cur.top+cur.height/2))+'px)';
+  }
+  if(!animate){void t.offsetWidth;t.classList.remove('no-anim');}
+}
+function _setUiOff(off){
+  _uiOff=off;
+  document.body.classList.toggle('ui-off',off);
+  var t=document.getElementById('uiToggle');
+  t.innerHTML=off?_EYE:_EYE_OFF;
+  t.title=off?'Show controls':'Hide controls';
+  t.setAttribute('aria-label',t.title);t.setAttribute('aria-pressed',off?'true':'false');
+  _placeUiToggle(true);
+}
+document.getElementById('uiToggle').addEventListener('click',function(){_setUiOff(!_uiOff);});
+window.addEventListener('resize',function(){_placeUiToggle(false);});
+window.addEventListener('orientationchange',function(){setTimeout(function(){_placeUiToggle(false);},300);});
+_setUiOff(false);
 _show('rbScenes',SM.length>1);
 // Motion control only on touch devices (phones/tablets have the sensors).
 _show('rbMotion',('ontouchstart' in window)||navigator.maxTouchPoints>0);
