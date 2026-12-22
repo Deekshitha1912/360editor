@@ -14,14 +14,26 @@ const SCENE_FIELDS =
 // the rows the UPDATE touches: the write went ahead unguarded, and when the
 // embed filtered the response away .single() failed with
 // "Cannot coerce the result to a single JSON object".
+//
+// Two plain lookups, not an embedded projects!inner(user_id): since db/034
+// added projects.start_scene_id there are two relationships between scenes
+// and projects, so the embed became ambiguous — PostgREST answered with an
+// error (PGRST201) and every scene looked "not found" to its owner.
 async function ownedScene(supabase, userId, sceneId) {
-    const { data, error } = await supabase
+    const { data: scene, error } = await supabase
         .from('scenes')
-        .select('id, project_id, projects!inner(user_id)')
+        .select('id, project_id, storage_path')
         .eq('id', sceneId)
-        .eq('projects.user_id', userId)
         .maybeSingle()
-    return { scene: data, error }
+    if (error || !scene) return { scene: null, error }
+    const { data: project, error: pErr } = await supabase
+        .from('projects')
+        .select('id')
+        .eq('id', scene.project_id)
+        .eq('user_id', userId)
+        .maybeSingle()
+    if (pErr || !project) return { scene: null, error: pErr }
+    return { scene, error: null }
 }
 
 // PATCH — initial camera position and scene name.
@@ -112,13 +124,11 @@ export async function DELETE(_req, { params }) {
 
         const { id } = await params
 
-        const { data: scene } = await supabase
-            .from('scenes')
-            .select('id, storage_path, projects!inner(user_id)')
-            .eq('id', id)
-            .eq('projects.user_id', user.id)
-            .maybeSingle()
-
+        const { scene, error: lookupErr } = await ownedScene(supabase, user.id, id)
+        if (lookupErr) {
+            console.error('[scenes DELETE] lookup failed:', lookupErr.code, lookupErr.message)
+            return NextResponse.json({ error: 'Could not delete the scene.' }, { status: 500 })
+        }
         if (!scene) return NextResponse.json({ error: 'Scene not found.' }, { status: 404 })
 
         // Storage removal is best-effort — never block the row delete on it.
