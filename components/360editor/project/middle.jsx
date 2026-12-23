@@ -1225,6 +1225,9 @@ export default function ProjectClient({ projectId }) {
         // convert once the instance is ready so the opening view matches what
         // was saved.
         viewer.addEventListener('ready', () => {
+            // Re-applied here: a panorama's own "InitialView" metadata (Google
+            // Earth exports carry one) overrides defaultYaw/defaultPitch on load.
+            try { viewer.rotate({ yaw: `${activeScene.initial_yaw ?? 0}deg`, pitch: `${activeScene.initial_pitch ?? -5}deg` }) } catch {}
             try { viewer.zoom(viewer.dataHelper.fovToZoomLevel(activeScene.initial_hfov ?? DEFAULT_HFOV)) } catch {}
         }, { once: true })
 

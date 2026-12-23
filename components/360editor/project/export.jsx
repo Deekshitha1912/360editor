@@ -772,6 +772,11 @@ var mp=viewer.getPlugin(MarkersPlugin);
 
 viewer.addEventListener('ready',function(){
   if(!first)return;
+  // Re-applied here, not just as defaultYaw/defaultPitch: a panorama file
+  // with its own "InitialView" metadata (Google Earth exports carry one,
+  // looking at the horizon) overrides those on the first load, which made
+  // the tour ignore the opening view saved in the editor.
+  try{viewer.rotate({yaw:TOURS[first].yaw+'deg',pitch:TOURS[first].pitch+'deg'});}catch(e){}
   try{viewer.zoom(viewer.dataHelper.fovToZoomLevel(TOURS[first].hfov));}catch(e){}
   mp.setMarkers(markersFor(first));
   _onScene(first);
