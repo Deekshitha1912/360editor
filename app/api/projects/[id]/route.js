@@ -13,7 +13,7 @@ export async function GET(_req, { params }) {
         const [projectRes, scenesRes, hotspotsRes, polygonsRes] = await Promise.all([
             supabase
                 .from('projects')
-                .select('id, name, created_at, show_intro, auto_rotate, hotspot_size, show_zone_labels, overlays, coverups, cover_logo_url, location_subtitle, contact_phone, whatsapp_number, maps_url, start_scene_id, slug, published_at, publish_cycle_started_at')
+                .select('id, name, created_at, show_intro, intro_animation, auto_rotate, hotspot_size, show_zone_labels, overlays, coverups, cover_logo_url, location_subtitle, contact_phone, whatsapp_number, maps_url, start_scene_id, slug, published_at, publish_cycle_started_at')
                 .eq('id', id)
                 .eq('user_id', user.id)
                 .single(),
@@ -80,7 +80,7 @@ export async function GET(_req, { params }) {
     }
 }
 
-// update project settings (show_intro, auto_rotate, name) + overlays
+// update project settings (show_intro, intro_animation, auto_rotate, name) + overlays
 export async function PATCH(req, { params }) {
     try {
         const supabase = await createClient()
@@ -93,7 +93,7 @@ export async function PATCH(req, { params }) {
         // Only allow safe fields to be patched
         // logo_url / logo_x / logo_y / logo_size were dropped by
         // db/overlays_cleanup.sql — logos live in `overlays` now.
-        const allowed = ['show_intro', 'auto_rotate', 'name', 'hotspot_size', 'show_zone_labels', 'cover_logo_url', 'location_subtitle', 'contact_phone', 'whatsapp_number', 'maps_url', 'start_scene_id']
+        const allowed = ['show_intro', 'intro_animation', 'auto_rotate', 'name', 'hotspot_size', 'show_zone_labels', 'cover_logo_url', 'location_subtitle', 'contact_phone', 'whatsapp_number', 'maps_url', 'start_scene_id']
         const updates = Object.fromEntries(
             Object.entries(body).filter(([k]) => allowed.includes(k))
         )
@@ -118,6 +118,7 @@ export async function PATCH(req, { params }) {
 
         // Start scene must be one of THIS project's scenes (or null = oldest
         // scene first). The FK alone would accept another project's scene id.
+        if ('intro_animation' in updates) updates.intro_animation = updates.intro_animation !== false
         if ('start_scene_id' in updates) {
             updates.start_scene_id = updates.start_scene_id || null
             if (updates.start_scene_id) {

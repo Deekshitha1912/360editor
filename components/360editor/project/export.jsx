@@ -338,6 +338,9 @@ html,body{height:100%;overflow:hidden;font-family:'Poppins',-apple-system,sans-s
 /* Always-visible plot-number badge at a zone's centre. Neutral light pill
    rather than the zone's own color, so one style stays legible on every
    fill. Non-interactive so it never steals the zone's own click. */
+/* Intro animation: tour controls and markers stay hidden until it lands. */
+#brand,#topbar,#rail,#legend,#strip,#elLayer,#wmLayer,.psv-markers{transition:opacity .6s ease;}
+body.intro-on #brand,body.intro-on #topbar,body.intro-on #rail,body.intro-on #legend,body.intro-on #strip,body.intro-on #elLayer,body.intro-on #wmLayer,body.intro-on .psv-markers{opacity:0;pointer-events:none;}
 .zone-label{pointer-events:none;width:34px;height:34px;border-radius:50%;background:#fff;color:#14141a;border:2.5px solid var(--zc,#22c55e);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;line-height:1;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.35);transition:transform .2s ease;}
 .zone-label.zl-long{width:auto;min-width:34px;padding:0 7px;border-radius:17px;font-size:12px;}
 /* Mild hover fade for zones. Costs no JavaScript: the markers plugin sets
@@ -773,10 +776,68 @@ var mp=viewer.getPlugin(MarkersPlugin);
 // "InitialView" metadata (Google Earth exports carry one, looking at the
 // horizon) is applied whenever no position is given — after the 'ready'
 // event — which made tours ignore the opening view saved in the editor.
+// Intro animation (project setting, on by default): the tour opens as a
+// "little planet" -- looking straight down with PSV's fisheye at full
+// strength and a very wide view -- and over a few seconds unwraps into the
+// scene's opening view: fisheye eases to 0, the view narrows, the camera
+// turns half a revolution and tilts to the saved pitch. Any touch, click or
+// scroll skips straight to the end.
+var INTRO=${project.intro_animation === false ? 'false' : 'true'};
+var _introActive=false,_introStop=false,_introRaf=0;
+function _easeInOut(t){return t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;}
+function _endIntro(){
+  if(!_introActive)return;
+  _introActive=false;_introStop=true;cancelAnimationFrame(_introRaf);
+  var s=TOURS[first];
+  try{viewer.setOptions({fisheye:0,maxFov:130});}catch(x){}
+  try{viewer.rotate({yaw:s.yaw+'deg',pitch:s.pitch+'deg'});viewer.zoom(viewer.dataHelper.fovToZoomLevel(s.hfov));}catch(x){}
+  document.body.classList.remove('intro-on');
+}
+function _runIntro(){
+  if(!_introActive)return;
+  var s=TOURS[first],D=3800,start=null;
+  var y0=s.yaw-180,y1=s.yaw,p0=-90,p1=s.pitch,f0=165,f1=s.hfov;
+  function frame(ts){
+    if(_introStop)return;
+    if(start===null)start=ts;
+    var t=Math.min(1,(ts-start)/D),e=_easeInOut(t);
+    // Keeps auto-rotate (which waits for the viewer to go idle) out of the way.
+    viewer.resetIdleTimer();
+    try{
+      viewer.setOption('fisheye',2*(1-e));
+      viewer.rotate({yaw:(y0+(y1-y0)*e)+'deg',pitch:(p0+(p1-p0)*e)+'deg'});
+      viewer.zoom(viewer.dataHelper.fovToZoomLevel(f0+(f1-f0)*e));
+    }catch(x){}
+    if(t<1)_introRaf=requestAnimationFrame(frame);else _endIntro();
+  }
+  _introRaf=requestAnimationFrame(frame);
+}
+// Starts once the loading screen is gone, so the planet is actually seen.
+function _waitThenIntro(){
+  var tries=0;
+  (function w(){
+    var ov=document.getElementById('loadOverlay');
+    if(ov&&ov.style.display!=='none'&&tries++<150){setTimeout(w,100);return;}
+    setTimeout(_runIntro,250);
+  })();
+}
+['pointerdown','wheel','touchstart'].forEach(function(ev){
+  document.getElementById('viewer').addEventListener(ev,_endIntro,{passive:true});
+});
 if(first){
   var _openOpts={position:{yaw:TOURS[first].yaw+'deg',pitch:TOURS[first].pitch+'deg'},transition:false};
-  try{_openOpts.zoom=viewer.dataHelper.fovToZoomLevel(TOURS[first].hfov);}catch(e){}
-  viewer.setPanorama(TOURS[first].panorama,_openOpts).catch(function(){});
+  if(INTRO){
+    _introActive=true;
+    document.body.classList.add('intro-on');
+    try{viewer.setOptions({maxFov:179,fisheye:2});}catch(x){}
+    _openOpts.position={yaw:(TOURS[first].yaw-180)+'deg',pitch:'-90deg'};
+    try{_openOpts.zoom=viewer.dataHelper.fovToZoomLevel(165);}catch(e){}
+  }else{
+    try{_openOpts.zoom=viewer.dataHelper.fovToZoomLevel(TOURS[first].hfov);}catch(e){}
+  }
+  viewer.setPanorama(TOURS[first].panorama,_openOpts)
+    .then(function(){if(_introActive)_waitThenIntro();})
+    .catch(function(){_endIntro();});
 }
 
 viewer.addEventListener('ready',function(){

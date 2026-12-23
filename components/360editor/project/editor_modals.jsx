@@ -186,6 +186,12 @@ export function SettingsModal({ draft, onChange, onSave, onClose, saving, onUplo
                            className="w-4 h-4 accent-editor-primary"/>
                     <span className="text-editor-base text-editor-ink">Show zone labels on the map</span>
                 </label>
+                <label className="flex items-center gap-2.5 cursor-pointer">
+                    <input type="checkbox" checked={draft.intro_animation !== false}
+                           onChange={e => onChange({ ...draft, intro_animation: e.target.checked })}
+                           className="w-4 h-4 accent-editor-primary"/>
+                    <span className="text-editor-base text-editor-ink">Play intro animation (little planet flying into the opening view)</span>
+                </label>
                 <div className="flex gap-2 pt-1">
                     <button onClick={onClose} disabled={saving}
                             className="flex-1 h-9 text-editor-base rounded-xl border border-editor-border text-editor-ink-muted hover:bg-editor-subtle transition-colors disabled:opacity-40">

@@ -3524,7 +3524,7 @@ export default function ProjectClient({ projectId }) {
 
                     {/* Settings */}
                     <button
-                        onClick={() => { setSettingsDraft({ name: project?.name || '', cover_logo_url: project?.cover_logo_url || '', location_subtitle: project?.location_subtitle || '', contact_phone: project?.contact_phone || '', whatsapp_number: project?.whatsapp_number || '', maps_url: project?.maps_url || '', show_intro: project?.show_intro??true, auto_rotate: project?.auto_rotate??-3, show_zone_labels: project?.show_zone_labels!==false }); setShowSettings(true) }}
+                        onClick={() => { setSettingsDraft({ intro_animation: project?.intro_animation !== false, name: project?.name || '', cover_logo_url: project?.cover_logo_url || '', location_subtitle: project?.location_subtitle || '', contact_phone: project?.contact_phone || '', whatsapp_number: project?.whatsapp_number || '', maps_url: project?.maps_url || '', show_intro: project?.show_intro??true, auto_rotate: project?.auto_rotate??-3, show_zone_labels: project?.show_zone_labels!==false }); setShowSettings(true) }}
                         title="Project settings"
                         className="flex items-center justify-center w-8 h-8 rounded-lg border border-editor-border text-editor-ink-muted hover:bg-editor-subtle transition-colors shrink-0">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
