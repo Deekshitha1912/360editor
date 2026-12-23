@@ -759,7 +759,6 @@ if(_t===0){document.getElementById('loadOverlay').style.display='none';}else{SM.
 var first=(START&&TOURS[START])?START:(SM.length?SM[0].id:null);
 var viewer=new Viewer({
   container: document.getElementById('viewer'),
-  panorama: first?TOURS[first].panorama:undefined,
   defaultYaw:(first?TOURS[first].yaw:0)+'deg',
   defaultPitch:(first?TOURS[first].pitch:0)+'deg',
   minFov:30,maxFov:130,navbar:false,
@@ -769,15 +768,20 @@ var viewer=new Viewer({
   plugins:[[MarkersPlugin,{}],[GyroscopePlugin,{}]${autorotatePluginEntry}],
 });
 var mp=viewer.getPlugin(MarkersPlugin);
+// The first panorama is loaded with an explicit position and zoom, not via
+// the constructor's defaultYaw/defaultPitch: a panorama file with its own
+// "InitialView" metadata (Google Earth exports carry one, looking at the
+// horizon) is applied whenever no position is given — after the 'ready'
+// event — which made tours ignore the opening view saved in the editor.
+if(first){
+  var _openOpts={position:{yaw:TOURS[first].yaw+'deg',pitch:TOURS[first].pitch+'deg'},transition:false};
+  try{_openOpts.zoom=viewer.dataHelper.fovToZoomLevel(TOURS[first].hfov);}catch(e){}
+  viewer.setPanorama(TOURS[first].panorama,_openOpts).catch(function(){});
+}
 
 viewer.addEventListener('ready',function(){
   if(!first)return;
-  // Re-applied here, not just as defaultYaw/defaultPitch: a panorama file
-  // with its own "InitialView" metadata (Google Earth exports carry one,
-  // looking at the horizon) overrides those on the first load, which made
-  // the tour ignore the opening view saved in the editor.
-  try{viewer.rotate({yaw:TOURS[first].yaw+'deg',pitch:TOURS[first].pitch+'deg'});}catch(e){}
-  try{viewer.zoom(viewer.dataHelper.fovToZoomLevel(TOURS[first].hfov));}catch(e){}
+
   mp.setMarkers(markersFor(first));
   _onScene(first);
 },{once:true});

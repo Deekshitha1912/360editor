@@ -1202,7 +1202,6 @@ export default function ProjectClient({ projectId }) {
 
         const viewer = new Viewer({
             container: viewerRef.current,
-            panorama: activeScene.url,
             defaultYaw:   `${activeScene.initial_yaw   ?? 0}deg`,
             defaultPitch: `${activeScene.initial_pitch ?? -5}deg`,
             minFov: 30,
@@ -1224,12 +1223,20 @@ export default function ProjectClient({ projectId }) {
         // PSV's zoom axis (0-100) isn't the same as Pannellum's hfov degrees —
         // convert once the instance is ready so the opening view matches what
         // was saved.
-        viewer.addEventListener('ready', () => {
-            // Re-applied here: a panorama's own "InitialView" metadata (Google
-            // Earth exports carry one) overrides defaultYaw/defaultPitch on load.
-            try { viewer.rotate({ yaw: `${activeScene.initial_yaw ?? 0}deg`, pitch: `${activeScene.initial_pitch ?? -5}deg` }) } catch {}
-            try { viewer.zoom(viewer.dataHelper.fovToZoomLevel(activeScene.initial_hfov ?? DEFAULT_HFOV)) } catch {}
-        }, { once: true })
+        // Loaded with an explicit position and zoom, not the constructor's
+        // panorama + defaultYaw/defaultPitch: a panorama file's own
+        // "InitialView" metadata (Google Earth exports carry one, looking at
+        // the horizon) is applied whenever no position is given, overriding
+        // the saved opening view. The catch keeps a failed download to PSV's
+        // own error overlay instead of an unhandled rejection.
+        {
+            const openOpts = {
+                position: { yaw: `${activeScene.initial_yaw ?? 0}deg`, pitch: `${activeScene.initial_pitch ?? -5}deg` },
+                transition: false,
+            }
+            try { openOpts.zoom = viewer.dataHelper.fovToZoomLevel(activeScene.initial_hfov ?? DEFAULT_HFOV) } catch {}
+            viewer.setPanorama(activeScene.url, openOpts).catch(() => {})
+        }
 
         const mp = viewer.getPlugin(MarkersPlugin)
         mp.addEventListener('select-marker', ({ marker }) => {
